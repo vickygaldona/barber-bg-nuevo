@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #0a0a0b;
+  --color-coal: #121214;
+  --color-graphite: #1a1a1d;
+  --color-line: #2a2a2e;
+  --color-bone: #f1ede4;
+  --color-ash: #a7a196;
+  /* Acento: rojo del logo (los nombres "gold" se mantienen para no tocar el resto de componentes) */
+  --color-gold: #f02a30;
+  --color-gold-soft: #ff6b6b;
+  --color-gold-deep: #8e1217;
+  --color-danger: #f0877a;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display Variable", Georgia, "Times New Roman", serif;
+}
+
+html {
+  background: var(--color-ink);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+/* Foco visible y consistente para teclado */
+:focus-visible {
+  outline: 2px solid var(--color-gold-soft);
+  outline-offset: 3px;
+}
+
+/* Compensa el header fijo al saltar a un ancla */
+section[id],
+footer[id] {
+  scroll-margin-top: 4.5rem;
+}
+
+/* Tarjetas con brillo rojo que sigue al puntero */
+.glow-card {
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
+  isolation: isolate;
+}
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    320px circle at var(--mx) var(--my),
+    rgba(255, 70, 70, 0.55),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.glow-card:hover::before,
+.glow-card:focus-within::before {
+  opacity: 1;
+}
+.glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-coal);
+  border: 1px solid var(--color-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-card::before {
+    transition: none;
+  }
+}
