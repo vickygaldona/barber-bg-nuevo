@@ -76,7 +76,6 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const imagesRef = useRef<(HTMLImageElement | undefined)[]>([]);
   const frameRef = useRef(0);
   const paintRef = useRef<() => void>(() => {});
@@ -84,7 +83,6 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
   const [failed, setFailed] = useState(false);
   const [painted, setPainted] = useState(false);
   const [posterOk, setPosterOk] = useState(true);
-  const [logoOk, setLogoOk] = useState(true);
   const [active, setActive] = useState(-1);
   const reduced = usePrefersReducedMotion();
 
@@ -178,41 +176,6 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
       return -1;
     };
 
-    // Iguala el fondo del escenario al color de los bordes del video,
-    // así nunca se ve un rectángulo ni una franja de otro color.
-    const matchBackground = (img: HTMLImageElement) => {
-      try {
-        const W = 32;
-        const H = 18;
-        const c = document.createElement("canvas");
-        c.width = W;
-        c.height = H;
-        const x = c.getContext("2d");
-        if (!x) return;
-        x.drawImage(img, 0, 0, W, H);
-        const d = x.getImageData(0, 0, W, H).data;
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        let n = 0;
-        for (let yy = 0; yy < H; yy++) {
-          for (let xx = 0; xx < W; xx++) {
-            if (yy > 1 && yy < H - 2 && xx > 1 && xx < W - 2) continue;
-            const i = (yy * W + xx) * 4;
-            r += d[i];
-            g += d[i + 1];
-            b += d[i + 2];
-            n++;
-          }
-        }
-        if (stageRef.current && n) {
-          stageRef.current.style.backgroundColor = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
-        }
-      } catch {
-        /* sin color de ajuste: queda el fondo por defecto */
-      }
-    };
-
     const paint = () => {
       const idx = nearestLoaded(Math.round(frameRef.current));
       if (idx < 0 || idx === lastDrawn) return;
@@ -233,7 +196,6 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
       lastDrawn = idx;
       if (!didPaint) {
         didPaint = true;
-        matchBackground(img);
         setPainted(true);
       }
     };
@@ -299,7 +261,7 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
       className="relative w-full bg-ink text-bone"
       style={{ height: `${heightVh}svh` }}
     >
-      <div ref={stageRef} className="sticky top-0 h-svh w-full overflow-hidden bg-[#050505]">
+      <div className="sticky top-0 h-svh w-full overflow-hidden bg-ink">
         {/* Producto a pantalla completa, sin recortes de color ni máscaras */}
         <div ref={wrapRef} className="absolute inset-0">
           {posterOk && !painted && (
@@ -308,28 +270,16 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
               src={poster}
               alt={seq.title}
               onError={() => setPosterOk(false)}
-              className="absolute inset-0 size-full object-contain md:object-cover"
+              className="absolute inset-0 size-full object-contain mix-blend-lighten md:object-cover"
             />
           )}
-          <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
+          {/* mix-blend-lighten: el negro del fotograma se funde con el fondo de la página y la máquina "flota" */}
+          <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full mix-blend-lighten" />
         </div>
 
         <h2 id={`${seq.id}-title`} className="sr-only">
           {seq.title}
         </h2>
-
-        {/* Solo el logo al inicio; el negro del PNG se funde con el fondo */}
-        {logoOk && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src="/logo.png"
-            alt="BG Barbería"
-            onError={() => setLogoOk(false)}
-            className={`pointer-events-none absolute left-1/2 top-24 z-20 w-28 -translate-x-1/2 mix-blend-screen transition-all duration-700 md:left-10 md:w-40 md:translate-x-0 ${
-              active < 0 ? "opacity-100" : "-translate-y-3 opacity-0"
-            }`}
-          />
-        )}
 
         {/* Contador */}
         <p

@@ -27,8 +27,18 @@ export function Header() {
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/5 bg-ink/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <a href="#inicio" className="font-display text-xl tracking-[0.18em] text-bone">
-          BG <span className="text-gold">BARBERÍA</span>
+        <a
+          href="#inicio"
+          aria-label="BG Barbería, ir al inicio"
+          className="flex items-center gap-3"
+          onClick={() => setOpen(false)}
+        >
+          {/* Logo: public/logo.png. El negro del PNG se funde con el fondo de la barra. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="h-9 w-auto mix-blend-screen" />
+          <span className="font-display text-lg tracking-[0.18em] text-bone sm:text-xl">
+            BG <span className="text-gold">BARBERÍA</span>
+          </span>
         </a>
 
         <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">
@@ -78,10 +88,17 @@ export function Header() {
             ))}
           </ul>
           <a
+            href="#reservas"
+            onClick={() => setOpen(false)}
+            className={buttonClasses({ className: "mt-5 w-full" })}
+          >
+            Reservar turno
+          </a>
+          <a
             href={BUSINESS.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonClasses({ variant: "outline", className: "mt-5 w-full" })}
+            className={buttonClasses({ variant: "outline", className: "mt-3 w-full" })}
           >
             Consultar por WhatsApp
           </a>

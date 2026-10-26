@@ -107,7 +107,7 @@ function GoldDust() {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 size-full" />;
 }
 
 export function Hero({ imageSrc }: { imageSrc: string | null }) {
@@ -141,7 +141,7 @@ export function Hero({ imageSrc }: { imageSrc: string | null }) {
       />
       <GoldDust />
 
-      <div className="mx-auto w-full max-w-6xl px-5 pb-20 pt-32">
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-20 pt-32">
         <motion.p
           {...rise(0.05)}
           className="mb-5 inline-flex items-center gap-2 text-xs uppercase tracking-[0.32em] text-gold-soft"
