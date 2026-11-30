@@ -19,6 +19,10 @@
 html {
   background: var(--color-ink);
   color-scheme: dark;
+  /* Celulares: evita que el texto se agrande solo al girar la pantalla y quita el destello gris al tocar */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -72,7 +76,12 @@ footer[id] {
   opacity: 0;
   transition: opacity 250ms ease;
 }
-.glow-card:hover::before,
+/* El brillo sigue al puntero: solo donde existe hover real (en táctil quedaría "pegado" tras tocar) */
+@media (hover: hover) {
+  .glow-card:hover::before {
+    opacity: 1;
+  }
+}
 .glow-card:focus-within::before {
   opacity: 1;
 }

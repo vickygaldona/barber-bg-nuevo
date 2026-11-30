@@ -8,7 +8,10 @@ export type ScrubSequence = {
   title: string;
   /** Alto total de la sección en svh. Scroll útil = heightVh - 100. */
   heightVh: number;
+  /** Fotogramas para pantallas anchas. */
   source: FrameSource;
+  /** Fotogramas más livianos para celulares (< 768 px). Si falta, se usa `source`. */
+  mobileSource?: FrameSource;
   steps: ScrubStep[];
 };
 
@@ -21,7 +24,8 @@ export const CLIPPER_SEQUENCE: ScrubSequence = {
   eyebrow: "Nuestras herramientas",
   title: "Máquina profesional de corte",
   heightVh: 420,
-  source: { folder: "/images/clipper-frames", count: 139, ext: "webp" },
+  source: { folder: "/images/clipper-frames", count: 96, ext: "webp" },
+  mobileSource: { folder: "/images/clipper-frames-m", count: 56, ext: "webp" },
   steps: [
     { label: "Cuchillas", title: "Acero afilado al detalle", text: "Cuchillas de precisión que cortan limpio y sin tirones, en cada pasada." },
     { label: "Motor", title: "Potencia constante", text: "Un motor de alto torque que mantiene el ritmo incluso en cabello grueso." },

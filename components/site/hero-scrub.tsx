@@ -7,16 +7,26 @@ import { buildFrameUrl, buildLoadOrder } from "@/lib/frames";
 import type { ScrubSequence } from "@/lib/sequences";
 
 gsap.registerPlugin(ScrollTrigger);
+// En celular, la barra del navegador aparece y desaparece al hacer scroll y cambia la altura de la pantalla.
+// Sin esto, el recorrido se recalcula en pleno scroll y la animación pega saltos.
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const PIN_VH_MULTIPLE = 3.2; // largo del recorrido de scroll (en pantallas)
 const IMMERSE_OVERFILL = 1.04;
 const ENTRY_DELAY = 0.2;
-const CARD_START_SCALE_DESKTOP = 0.6;
-const CARD_START_SCALE_MOBILE = 0.82;
-const CARD_HEIGHT = 0.54; // alto de la máquina al inicio, como fracción de la pantalla (deja lugar a los títulos y a la barra)
+// Alto del cuadro de la máquina al inicio, como fracción de la pantalla (deja lugar a los títulos y a la barra).
+const CARD_HEIGHT_LANDSCAPE = 0.54;
+const CARD_HEIGHT_PORTRAIT_MOBILE = 0.68;
+const CARD_HEIGHT_PORTRAIT_DESKTOP = 0.58;
+// Escala inicial del cuadro (1 = tamaño completo).
+const START_SCALE_LANDSCAPE_DESKTOP = 0.6;
+const START_SCALE_LANDSCAPE_MOBILE = 0.82;
+const START_SCALE_PORTRAIT_DESKTOP = 0.9;
+const START_SCALE_PORTRAIT_MOBILE = 1;
+const MOBILE_QUERY = "(max-width: 767px)";
 const EAGER = 8; // fotogramas pedidos de inmediato
-const BATCH = 8; // fotogramas por tanda posterior
-const BATCH_DELAY = 100; // ms entre tandas
+const BATCH = 6; // fotogramas por tanda posterior
+const BATCH_DELAY = 120; // ms entre tandas
 
 type Frame = HTMLImageElement | ImageBitmap;
 
@@ -46,8 +56,19 @@ export type HeroScrubProps = {
   defaultAspect?: number;
 };
 
-export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }: HeroScrubProps) {
-  const { folder, count, ext, prefix, pad } = seq.source;
+export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 9 / 16 }: HeroScrubProps) {
+  // null hasta saber si es celular (evita pedir los fotogramas equivocados)
+  const [mobile, setMobile] = useState<boolean | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const update = () => setMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const activeSource = mobile && seq.mobileSource ? seq.mobileSource : seq.source;
+  const { folder, count, ext, prefix, pad } = activeSource;
 
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -65,6 +86,12 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
   const [framesOk, setFramesOk] = useState(true);
   const [posterOk, setPosterOk] = useState(true);
   const [aspect, setAspect] = useState(defaultAspect);
+  const portrait = aspect < 1;
+  const cardHeight = portrait
+    ? mobile
+      ? CARD_HEIGHT_PORTRAIT_MOBILE
+      : CARD_HEIGHT_PORTRAIT_DESKTOP
+    : CARD_HEIGHT_LANDSCAPE;
   const reduced = usePrefersReducedMotion();
 
   /** Dibuja el fotograma más cercano al objetivo que ya esté cargado. */
@@ -98,14 +125,13 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
 
   // 1) Carga progresiva. En celular: menos fotogramas y más chicos para cuidar memoria y datos.
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || mobile === null) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let errored = 0;
     const src = { folder, count, ext, prefix, pad };
-    const mobile = window.innerWidth < 768;
-    const maxWidth = mobile ? 800 : 1600;
-    const order = buildLoadOrder(count, mobile ? 2 : 1);
+    const maxWidth = mobile ? 640 : 1600;
+    const order = buildLoadOrder(count, 1);
     const frames: (Frame | undefined)[] = new Array(count);
     framesRef.current = frames;
     lastDrawnRef.current = -1;
@@ -181,7 +207,7 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
       framesRef.current = [];
       sizedRef.current = false;
     };
-  }, [reduced, folder, count, ext, prefix, pad, draw]);
+  }, [reduced, mobile, folder, count, ext, prefix, pad, draw]);
 
   // 2) Entrada suave
   useEffect(() => {
@@ -198,20 +224,27 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
 
   // 3) Coreografía con el scroll (sticky, sin pin)
   useEffect(() => {
-    if (reduced || !ready || !framesOk) return;
+    if (reduced || !ready || !framesOk || mobile === null) return;
     const section = sectionRef.current;
     if (!section) return;
 
     const ctx = gsap.context(() => {
-      const startScale = () =>
-        window.innerWidth < 768 ? CARD_START_SCALE_MOBILE : CARD_START_SCALE_DESKTOP;
+      const startScale = () => {
+        const isMobile = window.innerWidth < 768;
+        if (portrait) return isMobile ? START_SCALE_PORTRAIT_MOBILE : START_SCALE_PORTRAIT_DESKTOP;
+        return isMobile ? START_SCALE_LANDSCAPE_MOBILE : START_SCALE_LANDSCAPE_DESKTOP;
+      };
 
       const immerseScale = () => {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const baseW = Math.min(vw * 0.96, vh * CARD_HEIGHT * aspect);
-        const baseH = Math.min(vh * CARD_HEIGHT, (vw * 0.96) / aspect);
+        const baseW = Math.min(vw * 0.96, vh * cardHeight * aspect);
+        const baseH = Math.min(vh * cardHeight, (vw * 0.96) / aspect);
         if (baseW <= 0 || baseH <= 0) return 1.5;
+        // Video vertical: la máquina crece hasta ocupar todo el alto (o todo el ancho en celular),
+        // sin recortarla. El resto es negro y se funde con el fondo.
+        if (portrait) return Math.min(vh / baseH, vw / baseW);
+        // Video horizontal: llena la pantalla.
         return Math.max(vw / baseW, vh / baseH) * IMMERSE_OVERFILL;
       };
 
@@ -256,7 +289,12 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
       );
 
       // La máquina llena la pantalla mientras se abre
-      master.to(cardRef.current, { scale: () => immerseScale(), ease: "power2.in", duration: 0.63 }, 0.15);
+      // Vertical: crece rápido para que la máquina ya se vea grande mientras se desarma. Horizontal: crece al final.
+      master.to(
+        cardRef.current,
+        { scale: () => immerseScale(), ease: portrait ? "power1.out" : "power2.in", duration: 0.63 },
+        0.15,
+      );
       master.to(titleTopRef.current, { opacity: 0, ease: "power1.in", duration: 0.22 }, 0.15);
       master.to(titleBottomRef.current, { opacity: 0, ease: "power1.in", duration: 0.22 }, 0.15);
 
@@ -277,7 +315,7 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [ready, framesOk, reduced, aspect, count, draw]);
+  }, [ready, framesOk, reduced, mobile, aspect, portrait, cardHeight, count, draw]);
 
   /* Versión estática: "reducir movimiento" o si no cargan los fotogramas */
   if (reduced || !framesOk) {
@@ -292,10 +330,10 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
         {posterOk && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={buildFrameUrl(seq.source, 0)}
+            src={buildFrameUrl(activeSource, 0)}
             alt=""
             onError={() => setPosterOk(false)}
-            className="w-full max-w-3xl mix-blend-lighten"
+            className="max-h-[58svh] w-auto max-w-full mix-blend-lighten"
           />
         )}
         <p className="font-display font-semibold uppercase text-gold" style={titleStyle}>
@@ -336,14 +374,14 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 16 / 9 }
             ref={cardRef}
             className="relative will-change-transform mix-blend-lighten"
             style={{
-              width: `min(96vw, calc(${CARD_HEIGHT * 100}svh * ${aspect}))`,
-              height: `min(${CARD_HEIGHT * 100}svh, calc(96vw / ${aspect}))`,
+              width: `min(96vw, calc(${cardHeight * 100}svh * ${aspect}))`,
+              height: `min(${cardHeight * 100}svh, calc(96vw / ${aspect}))`,
             }}
           >
-            {!ready && posterOk && (
+            {!ready && posterOk && mobile !== null && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={buildFrameUrl(seq.source, 0)}
+                src={buildFrameUrl(activeSource, 0)}
                 alt=""
                 onError={() => setPosterOk(false)}
                 className="absolute inset-0 size-full object-cover"
