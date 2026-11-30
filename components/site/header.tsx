@@ -14,6 +14,19 @@ const NAV = [
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  // Mientras se ve el hero (la máquina) el menú va sin blur: el blur sobre un canvas que cambia
+  // en cada cuadro es lo más caro de dibujar en un celular. Se activa recién al salir del hero.
+  const [overHero, setOverHero] = useState(true);
+
+  useEffect(() => {
+    const hero = document.getElementById("inicio");
+    if (!hero) return;
+    const observer = new IntersectionObserver(([entry]) => setOverHero(entry.isIntersecting), {
+      rootMargin: "-64px 0px 0px 0px",
+    });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -25,7 +38,9 @@ export function Header() {
   }, [open]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/5 bg-ink/80 backdrop-blur-md">
+    <header className={`fixed inset-x-0 top-0 z-50 border-b border-white/5 ${
+        overHero ? "bg-ink" : "bg-ink/80 backdrop-blur-md"
+      }`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
         <a
           href="#inicio"

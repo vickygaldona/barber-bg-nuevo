@@ -5,24 +5,19 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { buildFrameUrl, buildLoadOrder } from "@/lib/frames";
 import type { ScrubSequence } from "@/lib/sequences";
+import { buttonClasses } from "@/components/ui/button";
 
 gsap.registerPlugin(ScrollTrigger);
 // En celular, la barra del navegador aparece y desaparece al hacer scroll y cambia la altura de la pantalla.
 // Sin esto, el recorrido se recalcula en pleno scroll y la animación pega saltos.
 ScrollTrigger.config({ ignoreMobileResize: true });
 
-const PIN_VH_MULTIPLE = 3.2; // largo del recorrido de scroll (en pantallas)
-const IMMERSE_OVERFILL = 1.04;
+const PIN_VH_MULTIPLE = 1.8; // largo del recorrido de scroll (en pantallas). Antes: 3.2
+// Fracción del recorrido en la que se reproducen los fotogramas; después aparece "Reservá tu turno".
+const FRAMES_START = 0.04;
+const FRAMES_END = 0.84;
+const CTA_AT = 0.86;
 const ENTRY_DELAY = 0.2;
-// Alto del cuadro de la máquina al inicio, como fracción de la pantalla (deja lugar a los títulos y a la barra).
-const CARD_HEIGHT_LANDSCAPE = 0.54;
-const CARD_HEIGHT_PORTRAIT_MOBILE = 0.68;
-const CARD_HEIGHT_PORTRAIT_DESKTOP = 0.58;
-// Escala inicial del cuadro (1 = tamaño completo).
-const START_SCALE_LANDSCAPE_DESKTOP = 0.6;
-const START_SCALE_LANDSCAPE_MOBILE = 0.82;
-const START_SCALE_PORTRAIT_DESKTOP = 0.9;
-const START_SCALE_PORTRAIT_MOBILE = 1;
 const MOBILE_QUERY = "(max-width: 767px)";
 const EAGER = 8; // fotogramas pedidos de inmediato
 const BATCH = 6; // fotogramas por tanda posterior
@@ -42,21 +37,13 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-const titleStyle = {
-  fontSize: "clamp(2.4rem, min(11vw, 12svh), 8rem)",
-  lineHeight: 0.9,
-  letterSpacing: "-0.02em",
-} as const;
-
 export type HeroScrubProps = {
   seq: ScrubSequence;
-  titleTop: string;
-  titleBottom: string;
   /** Proporción de respaldo hasta que carga el primer fotograma. */
   defaultAspect?: number;
 };
 
-export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 9 / 16 }: HeroScrubProps) {
+export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
   // null hasta saber si es celular (evita pedir los fotogramas equivocados)
   const [mobile, setMobile] = useState<boolean | null>(null);
   useEffect(() => {
@@ -72,10 +59,8 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 9 / 16 }
 
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const titleTopRef = useRef<HTMLHeadingElement>(null);
-  const titleBottomRef = useRef<HTMLHeadingElement>(null);
+  const ctaRef = useRef<HTMLAnchorElement>(null);
 
   const framesRef = useRef<(Frame | undefined)[]>([]);
   const targetRef = useRef(0);
@@ -86,12 +71,6 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 9 / 16 }
   const [framesOk, setFramesOk] = useState(true);
   const [posterOk, setPosterOk] = useState(true);
   const [aspect, setAspect] = useState(defaultAspect);
-  const portrait = aspect < 1;
-  const cardHeight = portrait
-    ? mobile
-      ? CARD_HEIGHT_PORTRAIT_MOBILE
-      : CARD_HEIGHT_PORTRAIT_DESKTOP
-    : CARD_HEIGHT_LANDSCAPE;
   const reduced = usePrefersReducedMotion();
 
   /** Dibuja el fotograma más cercano al objetivo que ya esté cargado. */
@@ -209,196 +188,107 @@ export function HeroScrub({ seq, titleTop, titleBottom, defaultAspect = 9 / 16 }
     };
   }, [reduced, mobile, folder, count, ext, prefix, pad, draw]);
 
-  // 2) Entrada suave
+  // 2) Entrada suave (solo opacidad)
   useEffect(() => {
     if (reduced || !framesOk) return;
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ delay: ENTRY_DELAY });
-      tl.from(glowRef.current, { opacity: 0, duration: 1.4, ease: "power2.out" });
-      tl.from(cardRef.current, { opacity: 0, duration: 1.1, ease: "power3.out" }, 0.35);
-      tl.from(titleTopRef.current, { opacity: 0, y: 30, duration: 1, ease: "expo.out" }, 0.5);
-      tl.from(titleBottomRef.current, { opacity: 0, y: -30, duration: 1, ease: "expo.out" }, 0.62);
-    }, sectionRef);
-    return () => ctx.revert();
+    const tween = gsap.from(cardRef.current, { opacity: 0, duration: 0.8, delay: ENTRY_DELAY, ease: "power2.out" });
+    return () => {
+      tween.kill();
+    };
   }, [reduced, framesOk]);
 
-  // 3) Coreografía con el scroll (sticky, sin pin)
+  // 3) Scroll -> fotograma. La máquina no se escala ni se funde con nada: solo se dibuja el cuadro que toca.
+  //    ScrollTrigger solo avisa mientras la sección está en pantalla, así que fuera de ella no se hace nada.
   useEffect(() => {
     if (reduced || !ready || !framesOk || mobile === null) return;
     const section = sectionRef.current;
     if (!section) return;
 
-    const ctx = gsap.context(() => {
-      const startScale = () => {
-        const isMobile = window.innerWidth < 768;
-        if (portrait) return isMobile ? START_SCALE_PORTRAIT_MOBILE : START_SCALE_PORTRAIT_DESKTOP;
-        return isMobile ? START_SCALE_LANDSCAPE_MOBILE : START_SCALE_LANDSCAPE_DESKTOP;
-      };
+    let ctaOn = false;
+    const trigger = ScrollTrigger.create({
+      trigger: section,
+      start: "top top",
+      end: "bottom bottom",
+      invalidateOnRefresh: true,
+      onUpdate: (self) => {
+        const mapped = gsap.utils.clamp(0, 1, (self.progress - FRAMES_START) / (FRAMES_END - FRAMES_START));
+        targetRef.current = Math.min(count - 1, mapped * count);
+        draw();
+        const show = self.progress >= CTA_AT;
+        if (show !== ctaOn && ctaRef.current) {
+          ctaOn = show;
+          ctaRef.current.dataset.visible = show ? "true" : "false";
+        }
+      },
+    });
+    return () => trigger.kill();
+  }, [ready, framesOk, reduced, mobile, count, draw]);
 
-      const immerseScale = () => {
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const baseW = Math.min(vw * 0.96, vh * cardHeight * aspect);
-        const baseH = Math.min(vh * cardHeight, (vw * 0.96) / aspect);
-        if (baseW <= 0 || baseH <= 0) return 1.5;
-        // Video vertical: la máquina crece hasta ocupar todo el alto (o todo el ancho en celular),
-        // sin recortarla. El resto es negro y se funde con el fondo.
-        if (portrait) return Math.min(vh / baseH, vw / baseW);
-        // Video horizontal: llena la pantalla.
-        return Math.max(vw / baseW, vh / baseH) * IMMERSE_OVERFILL;
-      };
-
-      gsap.set(cardRef.current, { scale: startScale(), transformOrigin: "50% 50%" });
-
-      const master = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.4,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const mapped = gsap.utils.clamp(0, 1, (self.progress - 0.15) / 0.63);
-            targetRef.current = Math.min(count - 1, mapped * count);
-            draw();
-          },
-        },
-      });
-
-      // Los títulos se abren a los costados mientras la máquina crece
-      master.to(cardRef.current, { scale: 1, ease: "power2.out", duration: 0.15 }, 0);
-      master.to(
-        titleTopRef.current,
-        {
-          x: () => (window.innerWidth < 768 ? "-70vw" : "-60vw"),
-          letterSpacing: "0.02em",
-          ease: "power2.inOut",
-          duration: 0.15,
-        },
-        0,
-      );
-      master.to(
-        titleBottomRef.current,
-        {
-          x: () => (window.innerWidth < 768 ? "70vw" : "60vw"),
-          letterSpacing: "0.02em",
-          ease: "power2.inOut",
-          duration: 0.15,
-        },
-        0,
-      );
-
-      // La máquina llena la pantalla mientras se abre
-      // Vertical: crece rápido para que la máquina ya se vea grande mientras se desarma. Horizontal: crece al final.
-      master.to(
-        cardRef.current,
-        { scale: () => immerseScale(), ease: portrait ? "power1.out" : "power2.in", duration: 0.63 },
-        0.15,
-      );
-      master.to(titleTopRef.current, { opacity: 0, ease: "power1.in", duration: 0.22 }, 0.15);
-      master.to(titleBottomRef.current, { opacity: 0, ease: "power1.in", duration: 0.22 }, 0.15);
-
-      // Vuelve a su lugar
-      master.to(cardRef.current, { scale: () => startScale(), ease: "power3.inOut", duration: 0.22 }, 0.78);
-      master.to(
-        titleTopRef.current,
-        { x: 0, opacity: 1, letterSpacing: "-0.02em", ease: "power2.inOut", duration: 0.22 },
-        0.78,
-      );
-      master.to(
-        titleBottomRef.current,
-        { x: 0, opacity: 1, letterSpacing: "-0.02em", ease: "power2.inOut", duration: 0.22 },
-        0.78,
-      );
-
-      ScrollTrigger.refresh();
-    }, sectionRef);
-
-    return () => ctx.revert();
-  }, [ready, framesOk, reduced, mobile, aspect, portrait, cardHeight, count, draw]);
+  const ctaClass = buttonClasses({ size: "lg" });
 
   /* Versión estática: "reducir movimiento" o si no cargan los fotogramas */
   if (reduced || !framesOk) {
     return (
       <section
+        id="inicio"
         aria-label="Máquina de corte"
-        className="relative flex min-h-svh w-full flex-col items-center justify-center gap-4 overflow-hidden bg-ink px-5 pb-12 pt-24 text-center text-bone"
+        className="relative flex min-h-svh w-full flex-col items-center justify-center gap-8 overflow-hidden bg-ink px-5 pb-12 pt-24 text-center text-bone"
       >
-        <p className="font-display font-semibold uppercase" style={titleStyle}>
-          {titleTop}
-        </p>
         {posterOk && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={buildFrameUrl(activeSource, 0)}
             alt=""
             onError={() => setPosterOk(false)}
-            className="max-h-[58svh] w-auto max-w-full mix-blend-lighten"
+            className="max-h-[66svh] w-auto max-w-full"
           />
         )}
-        <p className="font-display font-semibold uppercase text-gold" style={titleStyle}>
-          {titleBottom}
-        </p>
+        <a href="#reservas" className={ctaClass}>
+          Reservá tu turno
+        </a>
       </section>
     );
   }
 
   return (
     <section
+      id="inicio"
       ref={sectionRef}
       aria-label="Máquina de corte"
       className="relative w-full bg-ink text-bone"
       style={{ height: `${(PIN_VH_MULTIPLE + 1) * 100}svh` }}
     >
-      {/* El fondo va en este mismo contenedor: es contra lo que se funde la máquina (mix-blend-lighten) */}
-      <div className="sticky top-0 flex h-svh w-full flex-col items-center justify-center overflow-hidden bg-ink">
-        {/* Resplandor rojo suave detrás de la máquina */}
+      <div className="sticky top-0 flex h-svh w-full flex-col items-center justify-center overflow-hidden bg-ink pt-16">
+        {/* La máquina arranca casi a pantalla completa. Los fotogramas ya traen el color de fondo (ver scripts/bake-frames.py). */}
         <div
-          ref={glowRef}
-          aria-hidden
-          className="absolute inset-0 z-0"
+          ref={cardRef}
+          className="relative"
           style={{
-            background:
-              "radial-gradient(ellipse at 50% 48%, rgba(240,42,48,0.16) 0%, rgba(10,10,11,0) 58%)",
+            aspectRatio: String(aspect),
+            height: `min(calc(100svh - 5rem), calc(96vw / ${aspect}))`,
           }}
-        />
-
-        {/* Sin z-index a propósito: si crea su propia capa, la máquina ya no se funde con el fondo. pt-16 deja libre la barra de arriba. */}
-        <div className="relative flex h-full w-full flex-col items-center justify-center gap-2 pt-16 md:gap-4">
-          <h2 ref={titleTopRef} aria-hidden className="font-display font-semibold uppercase text-bone" style={titleStyle}>
-            {titleTop}
-          </h2>
-
-          {/* mix-blend-lighten va en este contenedor: así el negro del fotograma se funde con el fondo y la máquina flota */}
-          <div
-            ref={cardRef}
-            className="relative will-change-transform mix-blend-lighten"
-            style={{
-              width: `min(96vw, calc(${cardHeight * 100}svh * ${aspect}))`,
-              height: `min(${cardHeight * 100}svh, calc(96vw / ${aspect}))`,
-            }}
-          >
-            {!ready && posterOk && mobile !== null && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={buildFrameUrl(activeSource, 0)}
-                alt=""
-                onError={() => setPosterOk(false)}
-                className="absolute inset-0 size-full object-cover"
-              />
-            )}
-            <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full object-cover" />
-          </div>
-
-          <h2
-            ref={titleBottomRef}
-            aria-hidden
-            className="font-display font-semibold uppercase text-gold"
-            style={titleStyle}
-          >
-            {titleBottom}
-          </h2>
+        >
+          {!ready && posterOk && mobile !== null && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={buildFrameUrl(activeSource, 0)}
+              alt=""
+              onError={() => setPosterOk(false)}
+              className="absolute inset-0 size-full object-cover"
+            />
+          )}
+          <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full object-cover" />
         </div>
+
+        {/* Aparece al terminar de desarmarse la máquina */}
+        <a
+          ref={ctaRef}
+          href="#reservas"
+          data-visible="false"
+          className={`${ctaClass} absolute bottom-8 left-1/2 -translate-x-1/2 invisible opacity-0 transition-[opacity,visibility] duration-500 data-[visible=true]:visible data-[visible=true]:opacity-100`}
+        >
+          Reservá tu turno
+        </a>
       </div>
     </section>
   );
