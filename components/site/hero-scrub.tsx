@@ -47,7 +47,7 @@ export type HeroScrubProps = {
   defaultAspect?: number;
 };
 
-export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
+export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
   // null hasta saber si es celular (evita pedir los fotogramas equivocados)
   const [mobile, setMobile] = useState<boolean | null>(null);
   useEffect(() => {
