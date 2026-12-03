@@ -17,8 +17,8 @@ export function CallToAction() {
         <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-20 size-64 rounded-full bg-brand/30 blur-3xl" />
 
         <div className="relative space-y-4">
-          <p className="font-tag -rotate-2 text-3xl text-violet-soft">¿Listo?</p>
-          <h2 id="cta-titulo" className="font-display text-[2.4rem] text-bone sm:text-5xl">
+          <p className="inline-block -rotate-2 bg-violet px-3 py-1 font-display text-sm tracking-[0.18em] text-white shadow-[3px_3px_0_var(--color-brand)]">¿Listo?</p>
+          <h2 id="cta-titulo" className="graffiti-title text-[2.8rem] sm:text-6xl">
             Tu próximo corte empieza acá
           </h2>
           <Drip className="mx-auto" />

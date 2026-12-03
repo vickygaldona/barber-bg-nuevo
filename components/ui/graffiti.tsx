@@ -30,16 +30,21 @@ export function Drip({ className }: { className?: string }) {
   );
 }
 
-/** Etiqueta chica arriba de cada título, escrita como un tag graffiti. */
+/** Etiqueta chica arriba de cada título (estilo cinta de "aviso"). */
 export function TagLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={cn("font-tag inline-block -rotate-2 text-2xl text-brand-soft sm:text-3xl", className)}>
+    <p
+      className={cn(
+        "inline-block -rotate-2 bg-brand px-3 py-1 font-display text-sm tracking-[0.18em] text-white shadow-[3px_3px_0_var(--color-violet)]",
+        className,
+      )}
+    >
       {children}
     </p>
   );
 }
 
-/** Encabezado de sección: tag + título + chorreado. */
+/** Encabezado de sección: etiqueta + título en letra graffiti + chorreado. */
 export function SectionHeading({
   tag,
   title,
@@ -56,11 +61,27 @@ export function SectionHeading({
   return (
     <div className={className}>
       <TagLabel>{tag}</TagLabel>
-      <h2 id={id} className="mt-2 max-w-2xl font-display text-[2.6rem] text-bone sm:text-6xl">
+      <h2 id={id} className="graffiti-title mt-4 max-w-2xl text-[2.9rem] sm:text-7xl">
         {title}
       </h2>
-      <Drip className="mt-3" />
+      <Drip className="mt-4" />
       {children}
     </div>
+  );
+}
+
+/** Salpicaduras de aerosol (decorativas). Posiciones fijas: se ve igual en el servidor y en el cliente. */
+const DOTS: [number, number, number][] = [
+  [20, 30, 9], [42, 18, 4], [55, 40, 6], [30, 55, 3], [70, 25, 3], [12, 62, 5],
+  [64, 60, 2.5], [82, 44, 4], [48, 72, 3.5], [90, 70, 2], [26, 84, 2.5], [76, 86, 3],
+];
+
+export function Splatter({ className, color = "var(--color-brand)" }: { className?: string; color?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden focusable="false" className={cn("pointer-events-none absolute", className)}>
+      {DOTS.map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill={color} />
+      ))}
+    </svg>
   );
 }

@@ -95,7 +95,7 @@ describe("BookingForm (sin Google Apps Script)", () => {
     // Resumen
     expect(await screen.findByText("Revisá tu solicitud")).toBeInTheDocument();
     const summary = screen.getByRole("heading", { name: "Revisá tu solicitud" }).parentElement!;
-    expect(within(summary).getByText("$ 8.700")).toBeInTheDocument();
+    expect(within(summary).getByText("$ 10.500")).toBeInTheDocument();
     expect(within(summary).getByText("A domicilio")).toBeInTheDocument();
     expect(within(summary).getByText("Calle Falsa 123, San Rafael")).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled(); // nada se abre antes de confirmar
@@ -105,7 +105,7 @@ describe("BookingForm (sin Google Apps Script)", () => {
     const url = String(open.mock.calls[0][0]);
     expect(url.startsWith("https://wa.me/5492604203037?text=")).toBe(true);
     const text = decodeURIComponent(url.split("?text=")[1]);
-    for (const piece of ["Corte + perfilado", "A domicilio", "$ 8.700", "16:00", "Juan Pérez", "260 420-3037", "Calle Falsa 123"]) {
+    for (const piece of ["Corte + perfilado", "A domicilio", "$ 10.500", "16:00", "Juan Pérez", "260 420-3037", "Calle Falsa 123"]) {
       expect(text).toContain(piece);
     }
 
@@ -121,10 +121,10 @@ describe("BookingForm (sin Google Apps Script)", () => {
     await fillBasics(user)({ mode: "En el local", service: "corte", date: "2026-10-15", time: "15:00" });
     expect(screen.queryByLabelText(/Dirección exacta/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Revisar solicitud" }));
-    expect(await screen.findByText("$ 6.500")).toBeInTheDocument();
+    expect(await screen.findByText("$ 8.000")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Confirmar por WhatsApp" }));
     const text = decodeURIComponent(String(open.mock.calls[0][0]).split("?text=")[1]);
-    expect(text).toContain("$ 6.500");
+    expect(text).toContain("$ 8.000");
     expect(text).not.toContain("Dirección");
   });
 

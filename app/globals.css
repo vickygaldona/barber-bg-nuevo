@@ -113,49 +113,6 @@ footer[id] {
   }
 }
 
-/* Tarjetas con brillo azul que sigue al puntero */
-.glow-card {
-  --mx: 50%;
-  --my: 0%;
-  position: relative;
-  isolation: isolate;
-}
-.glow-card::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(
-    320px circle at var(--mx) var(--my),
-    rgba(47, 91, 255, 0.75),
-    rgba(139, 69, 214, 0.35) 35%,
-    transparent 60%
-  );
-  opacity: 0;
-  transition: opacity 250ms ease;
-}
-/* El brillo sigue al puntero: solo donde existe hover real (en táctil quedaría "pegado" tras tocar) */
-@media (hover: hover) {
-  .glow-card:hover::before {
-    opacity: 1;
-  }
-}
-.glow-card:focus-within::before {
-  opacity: 1;
-}
-.glow-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(120% 60% at 100% 0%, rgba(47, 91, 255, 0.12), transparent 60%),
-    var(--color-coal);
-  border: 1px solid var(--color-line);
-}
-
 /* Indicador "deslizá" del hero */
 @keyframes scroll-hint {
   0%,
@@ -173,10 +130,61 @@ footer[id] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow-card::before {
-    transition: none;
-  }
   .animate-scroll-hint {
     animation: none;
   }
+}
+
+/* ---------- Graffiti ---------- */
+
+/* Título grande con letra de tag: relleno blanco y sombra "3D" cobalto + violeta, como una pieza pintada */
+.graffiti-title {
+  font-family: var(--font-tag);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  color: var(--color-bone);
+  text-shadow:
+    2px 2px 0 var(--color-brand),
+    4px 4px 0 var(--color-violet),
+    0 0 28px rgba(47, 91, 255, 0.45);
+}
+
+/* Pared: fondo oscuro con textura de ladrillos muy sutil (gradientes estáticos, sin imágenes) */
+.wall-bg {
+  background-color: #0b0c12;
+  background-image:
+    radial-gradient(55% 40% at 10% 0%, rgba(47, 91, 255, 0.2), transparent 70%),
+    radial-gradient(45% 35% at 95% 60%, rgba(139, 69, 214, 0.18), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    100% 44px,
+    88px 44px;
+}
+
+/* Cinta de papel que "pega" las tarjetas a la pared */
+.tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 92px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(244, 246, 255, 0.16);
+  border-left: 2px dashed rgba(255, 255, 255, 0.12);
+  border-right: 2px dashed rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Borde con degradado de aerosol para las tarjetas "sticker" */
+.sticker {
+  position: relative;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-coal), var(--color-coal)) padding-box,
+    linear-gradient(135deg, var(--color-brand), var(--color-violet) 60%, var(--color-brand-soft)) border-box;
+  box-shadow: 6px 6px 0 rgba(47, 91, 255, 0.25), 0 18px 40px -18px rgba(0, 0, 0, 0.9);
 }
