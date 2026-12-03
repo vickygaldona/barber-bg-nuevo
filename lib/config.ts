@@ -45,7 +45,7 @@ export const SERVICES: Service[] = [
     id: "corte",
     name: "Corte",
     description: "Corte de pelo.",
-    prices: { local: 6500, domicilio: 8000 },
+    prices: { local: 8000, domicilio: 10000 },
   },
   {
     id: "perfilado",
@@ -57,7 +57,7 @@ export const SERVICES: Service[] = [
     id: "corte-perfilado",
     name: "Corte + perfilado",
     description: "Corte de pelo y perfilado de cejas en el mismo turno.",
-    prices: { local: 7000, domicilio: 8700 },
+    prices: { local: 8500, domicilio: 10500 },
   },
 ];
 

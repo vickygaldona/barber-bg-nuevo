@@ -66,12 +66,12 @@ assert.ok(validateBooking(EMPTY_VALUES, now).mode);
 
 // Mensaje de WhatsApp
 const msg = buildWhatsAppMessage({ ...ok, coords: { lat: -34.6177, lng: -68.3301 } });
-for (const piece of ["Corte + perfilado", "A domicilio", "$ 8.700", "jueves", "16:00", "Juan Pérez", "260 420-3037", "Calle Falsa 123", "google.com/maps?q=-34.617700,-68.330100"]) {
+for (const piece of ["Corte + perfilado", "A domicilio", "$ 10.500", "jueves", "16:00", "Juan Pérez", "260 420-3037", "Calle Falsa 123", "google.com/maps?q=-34.617700,-68.330100"]) {
   assert.ok(msg.includes(piece), `falta "${piece}" en el mensaje`);
 }
 assert.ok(!/confirmad/i.test(msg.replace("que me confirmen", "")), "el mensaje no debe afirmar que el turno está confirmado");
 const localMsg = buildWhatsAppMessage({ ...ok, mode: "local", service: "corte" });
-assert.ok(localMsg.includes("$ 6.500") && !localMsg.includes("Dirección"));
+assert.ok(localMsg.includes("$ 8.000") && !localMsg.includes("Dirección"));
 assert.ok(buildWhatsAppUrl(msg).startsWith("https://wa.me/5492604203037?text="));
 
 console.log("✔ check-booking: todas las verificaciones pasaron");
