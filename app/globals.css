@@ -1,19 +1,28 @@
 @import "tailwindcss";
 
+/*
+ * Identidad BG: los colores salen de la máquina del hero.
+ *  - brand  = azul cobalto de la carcasa
+ *  - violet = violeta de la palanca y los botones
+ *  - bone   = blanco del tag graffiti
+ * El fondo (ink) tiene que coincidir con el que está horneado en los fotogramas (scripts/bake-frames.py).
+ */
 @theme inline {
   --color-ink: #0a0a0b;
-  --color-coal: #121214;
-  --color-graphite: #1a1a1d;
-  --color-line: #2a2a2e;
-  --color-bone: #f1ede4;
-  --color-ash: #a7a196;
-  /* Acento: rojo del logo (los nombres "gold" se mantienen para no tocar el resto de componentes) */
-  --color-gold: #f02a30;
-  --color-gold-soft: #ff6b6b;
-  --color-gold-deep: #8e1217;
-  --color-danger: #f0877a;
+  --color-coal: #0e0f17;
+  --color-graphite: #151827;
+  --color-line: #252943;
+  --color-bone: #f4f6ff;
+  --color-ash: #a3a9c6;
+  --color-brand: #2f5bff;
+  --color-brand-soft: #8aa4ff;
+  --color-brand-deep: #0c1b63;
+  --color-violet: #8b45d6;
+  --color-violet-soft: #c39bff;
+  --color-danger: #ff8a8a;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Playfair Display Variable", Georgia, "Times New Roman", serif;
+  --font-display: "Archivo Variable", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-tag: "Sedgwick Ave Display", "Marker Felt", "Comic Sans MS", cursive;
 }
 
 html {
@@ -36,16 +45,17 @@ body {
   color: var(--color-bone);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 ::selection {
-  background: var(--color-gold);
-  color: var(--color-ink);
+  background: var(--color-brand);
+  color: #fff;
 }
 
 /* Foco visible y consistente para teclado */
 :focus-visible {
-  outline: 2px solid var(--color-gold-soft);
+  outline: 2px solid var(--color-brand-soft);
   outline-offset: 3px;
 }
 
@@ -55,7 +65,55 @@ footer[id] {
   scroll-margin-top: 4.5rem;
 }
 
-/* Tarjetas con brillo rojo que sigue al puntero */
+@layer components {
+  /* Títulos: palo seco condensado, en mayúsculas y bien pesado (estilo streetwear) */
+  .font-display {
+    font-stretch: 72%;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    line-height: 0.95;
+  }
+
+  /* Letra de tag graffiti, como la de la máquina */
+  .font-tag {
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+
+  /* Texto con brillo de neón azul (logo y tags grandes) */
+  .neon {
+    text-shadow:
+      0 0 2px rgba(255, 255, 255, 0.6),
+      0 0 14px rgba(47, 91, 255, 0.85),
+      0 0 34px rgba(139, 69, 214, 0.55);
+  }
+
+  /* Degradado de la carcasa: cobalto -> violeta */
+  .text-spray {
+    background: linear-gradient(100deg, var(--color-brand-soft) 0%, var(--color-brand) 45%, var(--color-violet-soft) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Manchas de aerosol de fondo (gradientes estáticos: no cuestan nada al hacer scroll en el celu) */
+  .spray-bg {
+    background:
+      radial-gradient(60% 45% at 0% 0%, rgba(47, 91, 255, 0.18), transparent 70%),
+      radial-gradient(50% 40% at 100% 100%, rgba(139, 69, 214, 0.16), transparent 70%);
+  }
+
+  /* Botón principal con brillo de neón */
+  .btn-glow {
+    box-shadow:
+      0 0 0 1px rgba(138, 164, 255, 0.35) inset,
+      0 8px 28px -8px rgba(47, 91, 255, 0.8);
+  }
+}
+
+/* Tarjetas con brillo azul que sigue al puntero */
 .glow-card {
   --mx: 50%;
   --my: 0%;
@@ -70,7 +128,8 @@ footer[id] {
   border-radius: inherit;
   background: radial-gradient(
     320px circle at var(--mx) var(--my),
-    rgba(255, 70, 70, 0.55),
+    rgba(47, 91, 255, 0.75),
+    rgba(139, 69, 214, 0.35) 35%,
     transparent 60%
   );
   opacity: 0;
@@ -91,12 +150,33 @@ footer[id] {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--color-coal);
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgba(47, 91, 255, 0.12), transparent 60%),
+    var(--color-coal);
   border: 1px solid var(--color-line);
+}
+
+/* Indicador "deslizá" del hero */
+@keyframes scroll-hint {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 1;
+  }
+}
+.animate-scroll-hint {
+  animation: scroll-hint 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .glow-card::before {
     transition: none;
+  }
+  .animate-scroll-hint {
+    animation: none;
   }
 }

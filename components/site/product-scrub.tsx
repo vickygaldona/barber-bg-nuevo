@@ -39,7 +39,7 @@ function StaticFallback({
   const last = buildFrameUrl(seq.source, seq.source.count - 1);
   return (
     <section id={seq.id} aria-labelledby={`${seq.id}-title`} className="mx-auto w-full max-w-6xl px-5 py-24">
-      <p className="text-xs uppercase tracking-[0.32em] text-gold-soft">{seq.eyebrow}</p>
+      <p className="text-xs uppercase tracking-[0.32em] text-brand-soft">{seq.eyebrow}</p>
       <h2 id={`${seq.id}-title`} className="mt-3 font-display text-4xl text-bone sm:text-5xl">
         {seq.title}
       </h2>
@@ -56,7 +56,7 @@ function StaticFallback({
       <div className="mt-10 grid gap-6 sm:grid-cols-2">
         {seq.steps.map((s, i) => (
           <article key={s.label} className="border-t border-line pt-5">
-            <p className="text-xs uppercase tracking-[0.28em] text-gold">
+            <p className="text-xs uppercase tracking-[0.28em] text-brand">
               {pad2(i + 1)} · {s.label}
             </p>
             <h3 className="mt-2 font-display text-2xl text-bone">{s.title}</h3>
@@ -303,7 +303,7 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
                     i === active ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
                   }`}
                 >
-                  <p className="text-xs uppercase tracking-[0.28em] text-gold-soft">{st.label}</p>
+                  <p className="text-xs uppercase tracking-[0.28em] text-brand-soft">{st.label}</p>
                   <h3 className="mt-2 font-display text-2xl text-bone sm:text-4xl">{st.title}</h3>
                   <p className="mt-2 max-w-md text-sm text-ash sm:text-base">{st.text}</p>
                 </div>
@@ -314,7 +314,7 @@ export function ProductScrub({ seq }: { seq: ScrubSequence }) {
 
         {/* Barra de progreso */}
         <div className="absolute inset-x-0 bottom-0 z-30 h-px bg-white/10" aria-hidden>
-          <span ref={barRef} className="block h-full origin-left scale-x-0 bg-gold" />
+          <span ref={barRef} className="block h-full origin-left scale-x-0 bg-brand" />
         </div>
       </div>
     </section>

@@ -5,6 +5,7 @@ import { Attention } from "@/components/site/attention";
 import { BookingSection } from "@/components/site/booking-section";
 import { CallToAction } from "@/components/site/cta";
 import { Footer } from "@/components/site/footer";
+import { MobileBookBar } from "@/components/site/mobile-book-bar";
 import { CLIPPER_SEQUENCE } from "@/lib/sequences";
 
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
         <CallToAction />
       </main>
       <Footer />
+      <MobileBookBar />
     </>
   );
 }
