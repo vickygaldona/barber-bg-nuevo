@@ -42,7 +42,7 @@ type Availability = { date: string; booked: string[] | null; failed: boolean };
 type SentInfo = { url: string; registered: "saved" | "failed" | "not-configured" };
 
 const inputClass =
-  "mt-2 h-12 w-full rounded-xl border border-line bg-graphite px-4 text-base text-bone placeholder:text-ash/60 focus:border-gold focus:outline-none aria-[invalid=true]:border-danger";
+  "mt-2 h-12 w-full rounded-xl border border-line bg-graphite px-4 text-base text-bone placeholder:text-ash/60 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none aria-[invalid=true]:border-danger";
 
 function ErrorText({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -55,8 +55,8 @@ function ErrorText({ id, message }: { id: string; message?: string }) {
 
 function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (
-    <legend className="flex items-center gap-3 font-display text-xl text-bone">
-      <span className="flex size-7 items-center justify-center rounded-full border border-gold/60 text-sm text-gold-soft">
+    <legend className="flex items-center gap-3 font-display text-2xl text-bone">
+      <span className="font-tag flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-violet text-xl normal-case text-white">
         {n}
       </span>
       {children}
@@ -206,8 +206,8 @@ export function BookingForm() {
   /* ---------- Paso 3: enviado ---------- */
   if (step === "sent" && sent) {
     return (
-      <div className="rounded-2xl border border-gold/40 bg-coal p-7 sm:p-9">
-        <h3 ref={headingRef} tabIndex={-1} className="font-display text-2xl text-bone outline-none">
+      <div className="rounded-3xl border border-brand/40 bg-coal p-5 sm:p-9">
+        <h3 ref={headingRef} tabIndex={-1} className="font-display text-3xl text-bone outline-none">
           Tu solicitud está lista para enviar por WhatsApp
         </h3>
         <p className="mt-4 text-ash">
@@ -252,8 +252,8 @@ export function BookingForm() {
       if (values.coords) rows.push(["Ubicación", "Compartida desde tu dispositivo"]);
     }
     return (
-      <div className="rounded-2xl border border-line bg-coal p-7 sm:p-9">
-        <h3 ref={headingRef} tabIndex={-1} className="font-display text-2xl text-bone outline-none">
+      <div className="rounded-3xl border border-line bg-coal p-5 sm:p-9">
+        <h3 ref={headingRef} tabIndex={-1} className="font-display text-3xl text-bone outline-none">
           Revisá tu solicitud
         </h3>
         <dl className="mt-6 divide-y divide-line">
@@ -265,7 +265,7 @@ export function BookingForm() {
           ))}
         </dl>
 
-        <div className="mt-6 rounded-xl border border-gold/30 bg-gold/5 p-4 text-sm text-ash">
+        <div className="mt-6 rounded-xl border border-brand/30 bg-brand/5 p-4 text-sm text-ash">
           <p>
             Al pulsar <strong className="text-bone">«Confirmar por WhatsApp»</strong> se abre WhatsApp con este
             mensaje escrito para que lo envíes a {BUSINESS.name}. Es una <strong className="text-bone">solicitud</strong>:
@@ -292,7 +292,7 @@ export function BookingForm() {
   /* ---------- Paso 1: formulario ---------- */
   const hasErrors = Object.values(errors).some(Boolean);
   return (
-    <form onSubmit={onReview} noValidate className="space-y-10 rounded-2xl border border-line bg-coal p-6 sm:p-9">
+    <form onSubmit={onReview} noValidate className="space-y-10 rounded-3xl border border-line bg-coal p-5 sm:p-9">
       <h3 ref={headingRef} tabIndex={-1} className="sr-only">
         Formulario de reserva
       </h3>
@@ -316,8 +316,8 @@ export function BookingForm() {
                 onChange={() => set("mode", m.id as ModeId)}
                 className="peer sr-only"
               />
-              <span className="flex items-center gap-4 rounded-xl border border-line bg-graphite p-4 transition-colors peer-checked:border-gold peer-checked:bg-gold/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-soft">
-                {m.id === "local" ? <Store className="size-6 text-gold" aria-hidden /> : <Home className="size-6 text-gold" aria-hidden />}
+              <span className="flex items-center gap-4 rounded-xl border border-line bg-graphite p-4 transition-colors peer-checked:border-brand peer-checked:bg-brand/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-soft">
+                {m.id === "local" ? <Store className="size-6 text-brand" aria-hidden /> : <Home className="size-6 text-brand" aria-hidden />}
                 <span>
                   <span className="block text-bone">{m.label}</span>
                   <span className="block text-sm text-ash">{m.hint}</span>
@@ -343,11 +343,11 @@ export function BookingForm() {
                 onChange={() => set("service", s.id)}
                 className="peer sr-only"
               />
-              <span className="block h-full rounded-xl border border-line bg-graphite p-4 transition-colors peer-checked:border-gold peer-checked:bg-gold/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-soft">
+              <span className="block h-full rounded-xl border border-line bg-graphite p-4 transition-colors peer-checked:border-brand peer-checked:bg-brand/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-soft">
                 <span className="block text-bone">{s.name}</span>
                 <span className="mt-2 block text-sm text-ash">
                   {values.mode ? (
-                    <span className="text-gold-soft">{formatARS(s.prices[values.mode])}</span>
+                    <span className="text-brand-soft">{formatARS(s.prices[values.mode])}</span>
                   ) : (
                     <>
                       Local {formatARS(s.prices.local)}
@@ -368,7 +368,7 @@ export function BookingForm() {
         <StepTitle n={3}>Fecha y horario</StepTitle>
         <div>
           <label htmlFor="campo-date" className="flex items-center gap-2 text-sm text-ash">
-            <CalendarDays className="size-4 text-gold" aria-hidden /> Fecha
+            <CalendarDays className="size-4 text-brand" aria-hidden /> Fecha
           </label>
           <input
             id="campo-date"
@@ -397,7 +397,7 @@ export function BookingForm() {
 
         <div>
           <p className="flex items-center gap-2 text-sm text-ash" id="etiqueta-horario">
-            <Clock className="size-4 text-gold" aria-hidden /> Horario de inicio (turno de 1 hora)
+            <Clock className="size-4 text-brand" aria-hidden /> Horario de inicio (turno de 1 hora)
           </p>
           {day && !day.closed ? (
             <div
@@ -431,7 +431,7 @@ export function BookingForm() {
                               ? `Se necesitan ${MIN_NOTICE_HOURS} horas de anticipación`
                               : undefined
                       }
-                      className="flex h-12 flex-col items-center justify-center rounded-xl border border-line bg-graphite text-sm text-bone transition-colors peer-checked:border-gold peer-checked:bg-gold peer-checked:text-ink peer-disabled:text-ash/50 peer-disabled:line-through peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-soft"
+                      className="flex h-12 flex-col items-center justify-center rounded-xl border border-line bg-graphite text-sm text-bone transition-colors peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-disabled:text-ash/50 peer-disabled:line-through peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-soft"
                     >
                       {slot.time}
                       {isBooked && <span className="text-[10px] leading-none no-underline">Ocupado</span>}
@@ -520,7 +520,7 @@ export function BookingForm() {
             <div id="ayuda-ubicacion" className="mt-3 flex flex-wrap items-center gap-3">
               {values.coords ? (
                 <>
-                  <span className="flex items-center gap-2 text-sm text-gold-soft">
+                  <span className="flex items-center gap-2 text-sm text-brand-soft">
                     <Check className="size-4" aria-hidden /> Ubicación agregada
                   </span>
                   <button

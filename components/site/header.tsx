@@ -30,29 +30,36 @@ export function Header() {
 
   useEffect(() => {
     if (!open) return;
+    // Con el menú abierto en el celu, la página de atrás no se mueve
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const restore = () => {
+      document.body.style.overflow = prevOverflow;
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      restore();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
     <header className={`fixed inset-x-0 top-0 z-50 border-b border-white/5 ${
         overHero ? "bg-ink" : "bg-ink/80 backdrop-blur-md"
       }`}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between pl-4 pr-2 sm:px-5">
         <a
           href="#inicio"
           aria-label="BG Barbería, ir al inicio"
           className="flex items-center gap-3"
           onClick={() => setOpen(false)}
         >
-          {/* Logo: public/logo.png. El negro del PNG se funde con el fondo de la barra. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-9 w-auto mix-blend-screen" />
-          <span className="font-display text-lg tracking-[0.18em] text-bone sm:text-xl">
-            BG <span className="text-gold">BARBERÍA</span>
+          <span className="flex items-baseline gap-2">
+            <span className="font-tag neon text-[1.9rem] text-bone">BG</span>
+            <span className="font-display text-lg tracking-[0.2em] text-brand-soft">Barbería</span>
           </span>
         </a>
 
@@ -61,7 +68,7 @@ export function Header() {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm text-ash transition-colors hover:text-gold-soft"
+              className="text-sm font-medium text-ash transition-colors hover:text-bone"
             >
               {item.label}
             </a>
@@ -87,16 +94,17 @@ export function Header() {
         <nav
           id="menu-movil"
           aria-label="Principal (móvil)"
-          className="border-t border-white/5 bg-ink px-5 pb-6 pt-2 md:hidden"
+          className="spray-bg h-[calc(100svh-4rem)] overflow-y-auto border-t border-white/5 bg-ink px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 md:hidden"
         >
           <ul className="flex flex-col">
-            {NAV.map((item) => (
+            {NAV.map((item, i) => (
               <li key={item.href}>
                 <a
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="block border-b border-white/5 py-4 text-lg text-bone"
+                  className="flex items-baseline gap-4 border-b border-line py-5 font-display text-4xl text-bone active:text-brand-soft"
                 >
+                  <span className="font-tag text-lg normal-case text-violet-soft">0{i + 1}</span>
                   {item.label}
                 </a>
               </li>
@@ -105,7 +113,7 @@ export function Header() {
           <a
             href="#reservas"
             onClick={() => setOpen(false)}
-            className={buttonClasses({ className: "mt-5 w-full" })}
+            className={buttonClasses({ size: "lg", className: "mt-8 w-full" })}
           >
             Reservar turno
           </a>
@@ -113,10 +121,11 @@ export function Header() {
             href={BUSINESS.whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonClasses({ variant: "outline", className: "mt-3 w-full" })}
+            className={buttonClasses({ variant: "outline", size: "lg", className: "mt-3 w-full" })}
           >
             Consultar por WhatsApp
           </a>
+          <p className="font-tag mt-10 -rotate-2 text-center text-3xl text-brand-soft">{BUSINESS.tagline}</p>
         </nav>
       )}
     </header>

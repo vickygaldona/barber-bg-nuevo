@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { ChevronDown } from "lucide-react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { buildFrameUrl, buildLoadOrder } from "@/lib/frames";
 import type { ScrubSequence } from "@/lib/sequences";
 import { buttonClasses } from "@/components/ui/button";
+import { BUSINESS } from "@/lib/config";
 
 gsap.registerPlugin(ScrollTrigger);
 // En celular, la barra del navegador aparece y desaparece al hacer scroll y cambia la altura de la pantalla.
@@ -17,6 +19,8 @@ const PIN_VH_MULTIPLE = 1.8; // largo del recorrido de scroll (en pantallas). An
 const FRAMES_START = 0.04;
 const FRAMES_END = 0.84;
 const CTA_AT = 0.86;
+// La presentación (logo + tag) se va desvaneciendo en este primer tramo del recorrido.
+const INTRO_FADE_END = 0.07;
 const ENTRY_DELAY = 0.2;
 const MOBILE_QUERY = "(max-width: 767px)";
 const EAGER = 8; // fotogramas pedidos de inmediato
@@ -61,6 +65,7 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const ctaRef = useRef<HTMLAnchorElement>(null);
+  const introRef = useRef<HTMLDivElement>(null);
 
   const framesRef = useRef<(Frame | undefined)[]>([]);
   const targetRef = useRef(0);
@@ -205,6 +210,7 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
     if (!section) return;
 
     let ctaOn = false;
+    let introOpacity = 1;
     const trigger = ScrollTrigger.create({
       trigger: section,
       start: "top top",
@@ -214,6 +220,13 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
         const mapped = gsap.utils.clamp(0, 1, (self.progress - FRAMES_START) / (FRAMES_END - FRAMES_START));
         targetRef.current = Math.min(count - 1, mapped * count);
         draw();
+        // Solo opacidad (la compone la GPU): no fuerza a redibujar el texto en cada cuadro.
+        const o = Math.round(gsap.utils.clamp(0, 1, 1 - self.progress / INTRO_FADE_END) * 100) / 100;
+        if (o !== introOpacity && introRef.current) {
+          introOpacity = o;
+          introRef.current.style.opacity = String(o);
+          introRef.current.style.visibility = o === 0 ? "hidden" : "visible";
+        }
         const show = self.progress >= CTA_AT;
         if (show !== ctaOn && ctaRef.current) {
           ctaOn = show;
@@ -232,8 +245,9 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
       <section
         id="inicio"
         aria-label="Máquina de corte"
-        className="relative flex min-h-svh w-full flex-col items-center justify-center gap-8 overflow-hidden bg-ink px-5 pb-12 pt-24 text-center text-bone"
+        className="spray-bg relative flex min-h-svh w-full flex-col items-center justify-center gap-8 overflow-hidden bg-ink px-5 pb-12 pt-24 text-center text-bone"
       >
+        <HeroBrand />
         {posterOk && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -280,6 +294,18 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
           <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full object-cover" />
         </div>
 
+        {/* Presentación de marca: se desvanece al empezar el scroll */}
+        <div
+          ref={introRef}
+          className="pointer-events-none absolute inset-x-0 top-16 bottom-0 flex flex-col items-center justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1"
+        >
+          <HeroBrand />
+          <div className="flex flex-col items-center gap-1 text-xs uppercase tracking-[0.3em] text-ash">
+            Deslizá
+            <ChevronDown className="animate-scroll-hint size-5 text-brand-soft" aria-hidden />
+          </div>
+        </div>
+
         {/* Aparece al terminar de desarmarse la máquina */}
         <a
           ref={ctaRef}
@@ -291,5 +317,20 @@ export function HeroScrub({ seq, defaultAspect = 9 / 16 }: HeroScrubProps) {
         </a>
       </div>
     </section>
+  );
+}
+
+/** Nombre de la marca escrito como tag, con el brillo azul de la máquina. */
+function HeroBrand() {
+  return (
+    <div className="flex flex-col items-center text-center">
+      <h1 className="flex items-baseline gap-3">
+        <span className="font-tag neon text-5xl text-bone sm:text-7xl">BG</span>
+        <span className="font-display text-2xl tracking-[0.22em] text-spray sm:text-4xl">Barbería</span>
+      </h1>
+      <p className="font-tag mt-1 -rotate-2 text-lg text-violet-soft [text-shadow:0_2px_12px_rgba(0,0,0,0.9)] sm:text-2xl">
+        {BUSINESS.tagline}
+      </p>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource/sedgwick-ave-display";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,10 +14,13 @@ export const metadata: Metadata = {
     locale: "es_AR",
     type: "website",
   },
+  icons: { apple: "/apple-icon.png" },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0a0a0b",
+  // Permite usar env(safe-area-inset-*) para que la barra inferior no quede bajo el gesto de inicio del iPhone
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
