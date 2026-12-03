@@ -24,8 +24,8 @@ export const CLIPPER_SEQUENCE: ScrubSequence = {
   eyebrow: "Nuestras herramientas",
   title: "Máquina profesional de corte",
   heightVh: 420,
-  source: { folder: "/images/clipper-frames", count: 96, ext: "webp" },
-  mobileSource: { folder: "/images/clipper-frames-m", count: 56, ext: "webp" },
+  source: { folder: "/images/clipper-frames", count: 120, ext: "webp" },
+  mobileSource: { folder: "/images/clipper-frames-m", count: 80, ext: "webp" },
   steps: [
     { label: "Cuchillas", title: "Acero afilado al detalle", text: "Cuchillas de precisión que cortan limpio y sin tirones, en cada pasada." },
     { label: "Motor", title: "Potencia constante", text: "Un motor de alto torque que mantiene el ritmo incluso en cabello grueso." },
