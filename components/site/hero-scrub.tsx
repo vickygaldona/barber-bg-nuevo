@@ -26,6 +26,16 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const EAGER = 8; // fotogramas pedidos de inmediato
 const BATCH = 6; // fotogramas por tanda posterior
 const BATCH_DELAY = 120; // ms entre tandas
+/*
+ * Memoria: un fotograma descomprimido de 640 x 1160 ocupa ~3 MB. Guardarlos todos (80 en celu)
+ * son ~240 MB, y Safari en iPhone se traba o recarga la página. Por eso se guardan todos
+ * comprimidos (~30 KB c/u) y solo se descomprimen los que están cerca de donde se está deslizando,
+ * más uno de cada KEEP_EVERY como respaldo por si el scroll salta muy rápido.
+ */
+const RADIUS_MOBILE = 7; // fotogramas descomprimidos a cada lado de la posición actual (celu)
+const RADIUS_DESKTOP = 30;
+const KEEP_EVERY = 10;
+const MAX_DECODING = 3; // descompresiones en paralelo
 
 type Frame = HTMLImageElement | ImageBitmap;
 
@@ -67,7 +77,10 @@ export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
   const ctaRef = useRef<HTMLAnchorElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
 
-  const framesRef = useRef<(Frame | undefined)[]>([]);
+  /** Fotogramas descomprimidos, por índice. Solo los cercanos a la posición actual. */
+  const framesRef = useRef<Map<number, Frame>>(new Map());
+  /** Pide descomprimir lo que falta alrededor de la posición actual (lo arma el efecto de carga). */
+  const scheduleRef = useRef<() => void>(() => {});
   const targetRef = useRef(0);
   const lastDrawnRef = useRef(-1);
   const sizedRef = useRef(false);
@@ -78,99 +91,139 @@ export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
   const [aspect, setAspect] = useState(defaultAspect);
   const reduced = usePrefersReducedMotion();
 
-  /** Dibuja el fotograma más cercano al objetivo que ya esté cargado. */
+  /** Dibuja el fotograma más cercano al objetivo que ya esté descomprimido. */
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const frames = framesRef.current;
-    if (!canvas || !sizedRef.current || frames.length === 0) return;
+    if (!canvas || !sizedRef.current || frames.size === 0) return;
     const target = Math.max(0, Math.min(count - 1, Math.round(targetRef.current)));
     let use = -1;
-    if (frames[target]) {
-      use = target;
-    } else {
-      for (let d = 1; d < count; d++) {
-        if (target - d >= 0 && frames[target - d]) {
-          use = target - d;
-          break;
-        }
-        if (target + d < count && frames[target + d]) {
-          use = target + d;
-          break;
-        }
-      }
+    for (let d = 0; d < count && use < 0; d++) {
+      if (frames.has(target - d)) use = target - d;
+      else if (frames.has(target + d)) use = target + d;
     }
     if (use < 0 || use === lastDrawnRef.current) return;
     const ctx = canvas.getContext("2d");
-    const frame = frames[use];
+    const frame = frames.get(use);
     if (!ctx || !frame) return;
     ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
     lastDrawnRef.current = use;
   }, [count]);
 
-  // 1) Carga progresiva. En celular: menos fotogramas y más chicos para cuidar memoria y datos.
+  // 1) Carga progresiva: se descargan todos los fotogramas (comprimidos) y se descomprimen solo los cercanos.
   useEffect(() => {
     if (reduced || mobile === null) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let errored = 0;
     const src = { folder, count, ext, prefix, pad };
-    const maxWidth = mobile ? 640 : 1600;
+    const radius = mobile ? RADIUS_MOBILE : RADIUS_DESKTOP;
     const order = buildLoadOrder(count, 1);
-    const frames: (Frame | undefined)[] = new Array(count);
+    const blobs: (Blob | undefined)[] = new Array(count);
+    const frames = new Map<number, Frame>();
+    const decoding = new Set<number>();
     framesRef.current = frames;
     lastDrawnRef.current = -1;
     sizedRef.current = false;
     let cursor = 0;
 
-    const loadOne = (i: number) => {
-      const img = new window.Image();
-      img.decoding = "async";
-      img.onerror = () => {
-        errored++;
-        if (!cancelled && (i === 0 || errored >= 5)) setFramesOk(false);
-      };
-      img.onload = async () => {
-        if (cancelled) return;
-        let frame: Frame = img;
+    const release = (f: Frame) => {
+      if ("close" in f) f.close();
+    };
+
+    const decode = async (blob: Blob): Promise<Frame> => {
+      if (typeof createImageBitmap === "function") {
         try {
-          if (typeof createImageBitmap === "function") {
-            const k = Math.min(1, maxWidth / img.naturalWidth);
-            frame = await createImageBitmap(img, {
-              resizeWidth: Math.round(img.naturalWidth * k),
-              resizeHeight: Math.round(img.naturalHeight * k),
-              resizeQuality: "medium",
-            });
-          }
+          return await createImageBitmap(blob);
         } catch {
-          frame = img;
+          /* sigue con <img> */
         }
-        if (cancelled) {
-          if ("close" in frame) frame.close();
-          return;
-        }
-        frames[i] = frame;
-        if (i === 0) {
-          const canvas = canvasRef.current;
-          if (canvas) {
-            const w = "naturalWidth" in frame ? frame.naturalWidth : frame.width;
-            const h = "naturalHeight" in frame ? frame.naturalHeight : frame.height;
-            canvas.width = w;
-            canvas.height = h;
-            sizedRef.current = true;
-            setAspect(img.naturalWidth / img.naturalHeight);
-          }
+      }
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = new window.Image();
+        img.src = url;
+        await img.decode();
+        return img;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    const onDecoded = (i: number, frame: Frame) => {
+      frames.set(i, frame);
+      if (!sizedRef.current) {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const w = "naturalWidth" in frame ? frame.naturalWidth : frame.width;
+          const h = "naturalHeight" in frame ? frame.naturalHeight : frame.height;
+          canvas.width = w;
+          canvas.height = h;
+          sizedRef.current = true;
+          setAspect(w / h);
           setReady(true);
         }
-        draw();
-      };
-      img.src = buildFrameUrl(src, i);
+      }
+      draw();
+    };
+
+    const startDecode = (i: number) => {
+      const blob = blobs[i];
+      if (!blob || frames.has(i) || decoding.has(i)) return false;
+      decoding.add(i);
+      decode(blob)
+        .then((frame) => {
+          decoding.delete(i);
+          if (cancelled) return release(frame);
+          onDecoded(i, frame);
+          schedule();
+        })
+        .catch(() => {
+          decoding.delete(i);
+        });
+      return true;
+    };
+
+    /** Libera lo lejano y descomprime lo cercano (primero lo más próximo a la posición actual). */
+    const schedule = () => {
+      if (cancelled) return;
+      const t = Math.max(0, Math.min(count - 1, Math.round(targetRef.current)));
+      for (const [i, f] of frames) {
+        if (Math.abs(i - t) > radius + 2 && i % KEEP_EVERY !== 0 && i !== lastDrawnRef.current) {
+          release(f);
+          frames.delete(i);
+        }
+      }
+      for (let d = 0; d <= radius && decoding.size < MAX_DECODING; d++) {
+        startDecode(t + d);
+        if (d > 0 && decoding.size < MAX_DECODING) startDecode(t - d);
+      }
+      for (let i = 0; i < count && decoding.size < MAX_DECODING; i += KEEP_EVERY) startDecode(i);
+    };
+    scheduleRef.current = schedule;
+
+    const fetchOne = (i: number) => {
+      fetch(buildFrameUrl(src, i))
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.blob();
+        })
+        .then((blob) => {
+          if (cancelled) return;
+          blobs[i] = blob;
+          schedule();
+        })
+        .catch(() => {
+          errored++;
+          if (!cancelled && (i === 0 || errored >= 5)) setFramesOk(false);
+        });
     };
 
     const pump = () => {
       if (cancelled) return;
       const size = cursor === 0 ? EAGER : BATCH;
       const end = Math.min(order.length, cursor + size);
-      for (let k = cursor; k < end; k++) loadOne(order[k]);
+      for (let k = cursor; k < end; k++) fetchOne(order[k]);
       cursor = end;
       if (cursor < order.length) timer = setTimeout(pump, BATCH_DELAY);
     };
@@ -178,17 +231,16 @@ export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
 
     // Si ni el primer fotograma llega en un rato, se muestra la versión estática.
     const fallback = window.setTimeout(() => {
-      if (!cancelled && !frames[0]) setFramesOk(false);
+      if (!cancelled && frames.size === 0) setFramesOk(false);
     }, 8000);
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       window.clearTimeout(fallback);
-      for (const f of frames) {
-        if (f && "close" in f) f.close();
-      }
-      framesRef.current = [];
+      for (const f of frames.values()) release(f);
+      frames.clear();
+      scheduleRef.current = () => {};
       sizedRef.current = false;
     };
   }, [reduced, mobile, folder, count, ext, prefix, pad, draw]);
@@ -220,6 +272,7 @@ export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
         const mapped = gsap.utils.clamp(0, 1, (self.progress - FRAMES_START) / (FRAMES_END - FRAMES_START));
         targetRef.current = Math.min(count - 1, mapped * count);
         draw();
+        scheduleRef.current();
         // Solo opacidad (la compone la GPU): no fuerza a redibujar el texto en cada cuadro.
         const o = Math.round(gsap.utils.clamp(0, 1, 1 - self.progress / INTRO_FADE_END) * 100) / 100;
         if (o !== introOpacity && introRef.current) {
@@ -297,7 +350,7 @@ export function HeroScrub({ seq, defaultAspect = 640 / 1160 }: HeroScrubProps) {
         {/* Presentación de marca: se desvanece al empezar el scroll */}
         <div
           ref={introRef}
-          className="pointer-events-none absolute inset-x-0 top-16 bottom-0 flex flex-col items-center justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1"
+          className="pointer-events-none absolute inset-x-0 top-16 bottom-0 flex will-change-[opacity] flex-col items-center justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1"
         >
           <HeroBrand />
           <div className="flex flex-col items-center gap-1 text-xs uppercase tracking-[0.3em] text-ash">
