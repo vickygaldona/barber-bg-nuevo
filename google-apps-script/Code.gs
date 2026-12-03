@@ -6,12 +6,23 @@
  * GET  ?action=booked&date=YYYY-MM-DD  → { ok: true, booked: ["16:00", ...] }
  * POST (JSON como text/plain) { action: "book", ... } → { ok: true } | { ok: false, error: "taken" | "invalid" | "server" }
  *
+ * Panel del barbero (/panel en la web), protegido con PIN:
+ * POST { action: "list", pin, date }              → { ok: true, bookings: [...] }
+ * POST { action: "status", pin, id, status }      → { ok: true } (status: pendiente | confirmado | cancelado)
+ * Errores: "pin" (PIN incorrecto), "locked" (muchos intentos fallidos), "no-pin" (falta configurar el PIN).
+ * El PIN se guarda en Configuración del proyecto → Propiedades de la secuencia de comandos → PANEL_PIN
+ * (mínimo 6 dígitos). Nunca va en el código ni en la web.
+ *
  * Las solicitudes se guardan con Estado = "pendiente" y YA bloquean ese horario en la web.
- * Para liberar un horario, cambiá el Estado a "cancelado" en la planilla.
+ * Para liberar un horario, cancelalo desde el panel (o cambiá el Estado a "cancelado" en la planilla).
  */
 var SHEET_NAME = 'Turnos';
 var TZ = 'America/Argentina/Mendoza';
-var HEADERS = ['Registrado', 'Fecha', 'Hora', 'Servicio', 'Modalidad', 'Precio', 'Nombre', 'Teléfono', 'Dirección', 'Ubicación', 'Estado'];
+var HEADERS = ['Registrado', 'Fecha', 'Hora', 'Servicio', 'Modalidad', 'Precio', 'Nombre', 'Teléfono', 'Dirección', 'Ubicación', 'Estado', 'ID'];
+var COL_STATUS = 11; // columnas en base 1
+var COL_ID = 12;
+var STATUSES = ['pendiente', 'confirmado', 'cancelado'];
+var MAX_PIN_FAILS = 8; // intentos fallidos permitidos cada 15 minutos
 
 // Mantener sincronizado con SCHEDULE en lib/config.ts (0 = domingo … 6 = sábado). Cada rango es [apertura, cierre).
 var SCHEDULE = {
@@ -31,6 +42,8 @@ function getSheet_() {
     sh = ss.insertSheet(SHEET_NAME);
     sh.appendRow(HEADERS);
     sh.setFrozenRows(1);
+  } else if (sh.getRange(1, COL_ID).getValue() !== 'ID') {
+    sh.getRange(1, COL_ID).setValue('ID'); // planillas creadas con la versión anterior
   }
   return sh;
 }
@@ -50,7 +63,7 @@ function safe_(value) {
 function bookedTimes_(sh, date) {
   var last = sh.getLastRow();
   if (last < 2) return [];
-  var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+  var rows = sh.getRange(2, 1, last - 1, COL_STATUS).getValues();
   var out = [];
   rows.forEach(function (r) {
     var status = String(r[10]).toLowerCase();
@@ -81,6 +94,7 @@ function doPost(e) {
   try {
     lock.waitLock(10000);
     var d = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (d.action === 'list' || d.action === 'status') return panel_(d);
     if (d.action !== 'book') return json_({ ok: false, error: 'invalid' });
 
     var date = String(d.date || '');
@@ -97,12 +111,92 @@ function doPost(e) {
     sh.getRange(row, 2, 1, 2).setNumberFormat('@'); // Fecha y Hora como texto
     sh.getRange(row, 1, 1, HEADERS.length).setValues([[
       new Date(), date, time, safe_(d.service), safe_(d.mode), Number(d.price) || '',
-      safe_(d.name), safe_(d.phone), safe_(d.address), safe_(d.coords), 'pendiente'
+      safe_(d.name), safe_(d.phone), safe_(d.address), safe_(d.coords), 'pendiente', newId_()
     ]]);
+    statusRule_(sh.getRange(row, COL_STATUS));
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false, error: 'server' });
   } finally {
     try { lock.releaseLock(); } catch (ignore) {}
   }
+}
+
+/* ------------------------- Panel del barbero ------------------------- */
+
+function newId_() {
+  return Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+}
+
+// Menú desplegable con los estados válidos (para cuando se edita la planilla a mano).
+function statusRule_(range) {
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
+}
+
+// Compara el PIN con PANEL_PIN. Tras MAX_PIN_FAILS intentos fallidos se bloquea 15 minutos.
+function checkPin_(pin) {
+  var expected = String(PropertiesService.getScriptProperties().getProperty('PANEL_PIN') || '').trim();
+  if (expected.length < 6) return 'no-pin';
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('pin-fails') || 0);
+  if (fails >= MAX_PIN_FAILS) return 'locked';
+  if (String(pin || '') !== expected) {
+    cache.put('pin-fails', String(fails + 1), 15 * 60);
+    return 'pin';
+  }
+  return '';
+}
+
+function panel_(d) {
+  var pinError = checkPin_(d.pin);
+  if (pinError) return json_({ ok: false, error: pinError });
+  var sh = getSheet_();
+
+  if (d.action === 'list') {
+    var date = String(d.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json_({ ok: false, error: 'invalid' });
+    var last = sh.getLastRow();
+    if (last < 2) return json_({ ok: true, bookings: [] });
+    var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues();
+    var out = [];
+    rows.forEach(function (r, i) {
+      if (norm_(r[1], 'yyyy-MM-dd') !== date) return;
+      var id = String(r[COL_ID - 1] || '');
+      if (!id) {
+        // Filas viejas sin ID: se les asigna uno la primera vez que se ven en el panel.
+        id = newId_();
+        sh.getRange(i + 2, COL_ID).setValue(id);
+      }
+      out.push({
+        id: id, date: date, time: norm_(r[2], 'HH:mm'), service: String(r[3]), mode: String(r[4]),
+        price: Number(r[5]) || null, name: String(r[6]), phone: String(r[7]), address: String(r[8]),
+        coords: String(r[9]), status: String(r[10]).toLowerCase() || 'pendiente'
+      });
+    });
+    out.sort(function (a, b) { return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; });
+    return json_({ ok: true, bookings: out });
+  }
+
+  // action === 'status'
+  var status = String(d.status || '').toLowerCase();
+  var id = String(d.id || '');
+  if (STATUSES.indexOf(status) === -1 || !id) return json_({ ok: false, error: 'invalid' });
+  var lastRow = sh.getLastRow();
+  if (lastRow < 2) return json_({ ok: false, error: 'not-found' });
+  var ids = sh.getRange(2, COL_ID, lastRow - 1, 1).getValues();
+  for (var k = 0; k < ids.length; k++) {
+    if (String(ids[k][0]) === id) {
+      // Volver a "pendiente"/"confirmado" un turno cancelado solo si ese horario no lo tomó otro.
+      if (status !== 'cancelado') {
+        var row = sh.getRange(k + 2, 1, 1, COL_STATUS).getValues()[0];
+        var wasCancelled = String(row[10]).toLowerCase() === 'cancelado';
+        if (wasCancelled && bookedTimes_(sh, norm_(row[1], 'yyyy-MM-dd')).indexOf(norm_(row[2], 'HH:mm')) !== -1) {
+          return json_({ ok: false, error: 'taken' });
+        }
+      }
+      sh.getRange(k + 2, COL_STATUS).setValue(status);
+      return json_({ ok: true });
+    }
+  }
+  return json_({ ok: false, error: 'not-found' });
 }

@@ -13,5 +13,6 @@ npm test                # prueba el flujo del formulario (jsdom)
 
 - Datos del negocio, precios y horarios: `lib/config.ts`
 - Lógica de reservas y mensaje de WhatsApp: `lib/booking.ts`
-- Google Sheets (opcional): ver **CONFIGURAR.md**
+- Turnos en Google Sheets + panel del barbero en `/panel` (con PIN): ver **CONFIGURAR.md**
+- Backend de turnos: `google-apps-script/Code.gs` (se prueba con `tests/apps-script.test.tsx`)
 # barber-bg-nuevo
