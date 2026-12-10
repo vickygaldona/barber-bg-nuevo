@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const SCRIPT = "https://script.google.com/macros/s/TEST/exec";
 // Jueves 15/10/2026 12:00 en Mendoza
 const NOW = new Date("2026-10-15T15:00:00Z");
 
@@ -33,12 +32,12 @@ describe("Panel del barbero", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
-    vi.stubEnv("NEXT_PUBLIC_APPS_SCRIPT_URL", SCRIPT);
     sessionStorage.clear();
     calls = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        expect(url).toBe("/api/panel");
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
         calls.push(body);
         if (body.pin !== "482915") return new Response(JSON.stringify({ ok: false, error: "pin" }));
@@ -74,7 +73,7 @@ describe("Panel del barbero", () => {
     expect(sessionStorage.getItem("bg-panel-pin")).toBe("482915");
   });
 
-  it("confirmar y cancelar cambian el estado en la planilla", async () => {
+  it("confirmar y cancelar cambian el estado del turno", async () => {
     sessionStorage.setItem("bg-panel-pin", "482915");
     const BarberPanel = await loadPanel();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -82,7 +81,7 @@ describe("Panel del barbero", () => {
 
     const juan = (await screen.findByText("Juan Pérez")).closest("li") as HTMLElement;
     await user.click(within(juan).getByRole("button", { name: /Confirmar/ }));
-    await waitFor(() => expect(calls).toContainEqual({ action: "status", pin: "482915", id: "a1", status: "confirmado" }));
+    await waitFor(() => expect(calls).toContainEqual({ action: "status", pin: "482915", date: "2026-10-15", id: "a1", status: "confirmado" }));
     expect(within(juan).getByText("Confirmado")).toBeInTheDocument();
     const wa = within(juan).getByRole("link", { name: /Avisarle por WhatsApp/ });
     expect(wa.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/5492604203037\?text=/);
@@ -91,7 +90,7 @@ describe("Panel del barbero", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const pedro = screen.getByText("Pedro").closest("li") as HTMLElement;
     await user.click(within(pedro).getByRole("button", { name: /Cancelar/ }));
-    await waitFor(() => expect(calls).toContainEqual({ action: "status", pin: "482915", id: "b2", status: "cancelado" }));
+    await waitFor(() => expect(calls).toContainEqual({ action: "status", pin: "482915", date: "2026-10-15", id: "b2", status: "cancelado" }));
     expect(await screen.findByText(/quedó libre/)).toBeInTheDocument();
     expect(within(pedro).getByRole("button", { name: /Reactivar/ })).toBeInTheDocument();
   });
@@ -110,13 +109,13 @@ describe("Panel del barbero", () => {
     expect(await screen.findByText("Juan Pérez")).toBeInTheDocument();
   });
 
-  it("si la planilla no está conectada, lo avisa", async () => {
-    vi.stubEnv("NEXT_PUBLIC_APPS_SCRIPT_URL", "");
+  it("si la base de datos no está conectada, lo avisa", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "not-configured" }), { status: 503 })));
     const BarberPanel = await loadPanel();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<BarberPanel />);
     await user.type(await screen.findByLabelText("PIN"), "482915");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByText(/todavía no está conectada/)).toBeInTheDocument();
+    expect(await screen.findByText(/Falta conectar la base de datos/)).toBeInTheDocument();
   });
 });

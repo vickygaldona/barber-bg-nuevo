@@ -22,7 +22,7 @@ function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   };
 }
 
-describe("BookingForm (sin Google Apps Script)", () => {
+describe("BookingForm (turnos online apagados)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
@@ -144,12 +144,11 @@ describe("BookingForm (sin Google Apps Script)", () => {
   });
 });
 
-describe("BookingForm (con Google Apps Script simulado)", () => {
-  const SCRIPT = "https://script.google.com/macros/s/FAKE/exec";
+describe("BookingForm (con /api/turnos simulado)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
-    vi.stubEnv("NEXT_PUBLIC_APPS_SCRIPT_URL", SCRIPT);
+    vi.stubEnv("NEXT_PUBLIC_TURNOS", "on");
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -158,7 +157,7 @@ describe("BookingForm (con Google Apps Script simulado)", () => {
     vi.restoreAllMocks();
   });
 
-  it("marca como ocupados los horarios que devuelve el script", async () => {
+  it("marca como ocupados los horarios que devuelve el servidor", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, booked: ["16:00"] }))));
     const BookingForm = await loadForm();
     render(<BookingForm />);
@@ -167,7 +166,7 @@ describe("BookingForm (con Google Apps Script simulado)", () => {
     expect(screen.getByRole("radio", { name: /17:00/ })).toBeEnabled();
   });
 
-  it("si el script falla, avisa y deja enviar la solicitud", async () => {
+  it("si el servidor falla, avisa y deja enviar la solicitud", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("red"); }));
     const BookingForm = await loadForm();
     render(<BookingForm />);
@@ -179,7 +178,7 @@ describe("BookingForm (con Google Apps Script simulado)", () => {
   it("si al guardar el horario ya fue tomado, vuelve al formulario sin abrir WhatsApp", async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === "POST"
-        ? new Response(JSON.stringify({ ok: false, error: "taken" }))
+        ? new Response(JSON.stringify({ ok: false, error: "taken" }), { status: 409 })
         : new Response(JSON.stringify({ ok: true, booked: [] })),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -191,7 +190,8 @@ describe("BookingForm (con Google Apps Script simulado)", () => {
     await user.click(screen.getByRole("button", { name: "Revisar solicitud" }));
     await user.click(await screen.findByRole("button", { name: "Confirmar por WhatsApp" }));
     expect(await screen.findByText(/se acaba de ocupar/)).toBeInTheDocument();
-    expect(open).not.toHaveBeenCalled();
+    expect(open.mock.calls.some(([u]) => String(u).includes("wa.me"))).toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith("/api/turnos", expect.objectContaining({ method: "POST" }));
   });
 
   it("si guarda bien, lo informa como 'pendiente' y abre WhatsApp", async () => {
@@ -206,6 +206,6 @@ describe("BookingForm (con Google Apps Script simulado)", () => {
     await user.click(screen.getByRole("button", { name: "Revisar solicitud" }));
     await user.click(await screen.findByRole("button", { name: "Confirmar por WhatsApp" }));
     expect(await screen.findByText(/quedó registrada como pendiente/)).toBeInTheDocument();
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls.filter(([u]) => String(u).includes("wa.me"))).toHaveLength(1);
   });
 });

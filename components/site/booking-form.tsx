@@ -91,7 +91,7 @@ export function BookingForm() {
     return () => window.removeEventListener(SELECT_SERVICE_EVENT, onSelect);
   }, []);
 
-  /* Consulta de turnos ocupados (solo si hay Google Apps Script configurado) */
+  /* Consulta de turnos ocupados (desde /api/turnos) */
   useEffect(() => {
     if (!availabilityEnabled || !isValidDateString(values.date)) return;
     const controller = new AbortController();
@@ -180,17 +180,23 @@ export function BookingForm() {
       return;
     }
 
+    // iPhone bloquea ventanas abiertas después de esperar al servidor: abrimos la pestaña ya y la dirigimos después.
+    const popup = window.open("", "_blank");
+    if (popup) popup.opener = null;
+
     setSending(true);
     const result = await saveBookingRequest(values);
     setSending(false);
     if (result.status === "taken") {
+      popup?.close();
       setValues((v) => ({ ...v, time: "" }));
       setErrors({ time: "Ese horario se acaba de ocupar. Elegí otro." });
       setRefreshKey((k) => k + 1);
       setStep("form");
       return;
     }
-    window.open(url, "_blank", "noopener");
+    if (popup && !popup.closed) popup.location.href = url;
+    else window.open(url, "_blank", "noopener");
     setSent({ url, registered: result.status === "saved" ? "saved" : "failed" });
     setStep("sent");
   };
@@ -217,9 +223,9 @@ export function BookingForm() {
         </p>
         <p className="mt-3 text-sm text-ash" role="status">
           {sent.registered === "saved" &&
-            "Además, tu solicitud quedó registrada como pendiente en la planilla de turnos."}
+            "Además, tu solicitud quedó registrada como pendiente en nuestra agenda."}
           {sent.registered === "failed" &&
-            "No pudimos registrar la solicitud en la planilla de turnos; igualmente podés enviarla por WhatsApp."}
+            "No pudimos registrar la solicitud en nuestra agenda; igualmente podés enviarla por WhatsApp."}
           {sent.registered === "not-configured" &&
             "Esta web no guarda turnos: la solicitud se gestiona únicamente por WhatsApp."}
         </p>
@@ -272,7 +278,7 @@ export function BookingForm() {
             el turno queda confirmado recién cuando el negocio te responda.
           </p>
           {availabilityEnabled && (
-            <p className="mt-2">También registraremos la solicitud como pendiente en la planilla de turnos.</p>
+            <p className="mt-2">También registraremos la solicitud como pendiente en nuestra agenda.</p>
           )}
         </div>
 
@@ -453,7 +459,7 @@ export function BookingForm() {
             {availStatus === "loading" && values.date && availabilityEnabled && "Consultando turnos ocupados…"}
             {availStatus === "error" &&
               "No pudimos consultar los turnos ocupados. Podés enviar igual la solicitud: BG Barbería te confirma por WhatsApp."}
-            {availStatus === "ok" && "Los horarios marcados «Ocupado» provienen de la planilla de turnos."}
+            {availStatus === "ok" && "Los horarios marcados «Ocupado» ya fueron pedidos por otra persona."}
           </p>
           {day && !day.closed && day.slots.some((s) => s.disabled) && (
             <p className="mt-1 text-xs text-ash">Los horarios tachados ya pasaron o no cumplen la anticipación mínima.</p>
