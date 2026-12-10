@@ -151,6 +151,35 @@ export function formatARS(value: number): string {
   return arsFormatter.format(value).replace(/\u00a0/g, " ");
 }
 
+/** Suma días a una fecha YYYY-MM-DD (sin depender de la zona horaria del teléfono). */
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+export type DayOption = { date: string; top: string; day: number; month: string; label: string; closed: boolean };
+
+/** Próximos días para elegir en el formulario, empezando por hoy (día de Mendoza). */
+export function upcomingDays(today: string, count: number): DayOption[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = addDays(today, i);
+    const wd = weekdayOf(date);
+    const month = Number(date.slice(5, 7)) - 1;
+    return {
+      date,
+      top: i === 0 ? "Hoy" : i === 1 ? "Mañana" : WEEKDAYS_SHORT[wd],
+      day: Number(date.slice(8, 10)),
+      month: MONTHS_SHORT[month],
+      label: formatDateLong(date).replace(/ de \d{4}$/, "").replace(",", ""),
+      closed: (SCHEDULE[wd] ?? []).length === 0,
+    };
+  });
+}
+
 export function formatDateLong(date: string): string {
   if (!isValidDateString(date)) return date;
   return new Intl.DateTimeFormat("es-AR", {

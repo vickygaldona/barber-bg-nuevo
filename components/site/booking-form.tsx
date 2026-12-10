@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AlertCircle, CalendarDays, Check, Clock, Home, Loader2, LocateFixed, MessageCircle, Store } from "lucide-react";
 import { BUSINESS, MIN_NOTICE_HOURS, MODES, SERVICES, type ModeId, type ServiceId } from "@/lib/config";
 import {
@@ -10,6 +10,7 @@ import {
   buildWhatsAppUrl,
   formatARS,
   formatDateLong,
+  upcomingDays,
   getBusinessNow,
   getDaySlots,
   getModeLabel,
@@ -39,6 +40,9 @@ function useNow(): Date | null {
 type Step = "form" | "summary" | "sent";
 type GeoStatus = "idle" | "loading" | "denied" | "unsupported" | "error";
 type Availability = { date: string; booked: string[] | null; failed: boolean };
+/** Cuántos días para adelante se pueden elegir. */
+const DAYS_AHEAD = 21;
+
 type SentInfo = { url: string; registered: "saved" | "failed" | "not-configured" };
 
 const inputClass =
@@ -370,31 +374,55 @@ export function BookingForm() {
       </fieldset>
 
       {/* 3. Fecha y horario */}
-      <fieldset className="space-y-6">
+      <fieldset className="min-w-0 space-y-6">
         <StepTitle n={3}>Fecha y horario</StepTitle>
         <div>
-          <label htmlFor="campo-date" className="flex items-center gap-2 text-sm text-ash">
+          <p id="etiqueta-fecha" className="flex items-center gap-2 text-sm text-ash">
             <CalendarDays className="size-4 text-brand" aria-hidden /> Fecha
-          </label>
-          <input
-            id="campo-date"
-            type="date"
-            min={today}
-            value={values.date}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              setValues((v) => ({ ...v, date: e.target.value, time: "" }));
-              setErrors((er) => ({ ...er, date: undefined, time: undefined }));
-            }}
-            aria-invalid={errors.date ? true : undefined}
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby="etiqueta-fecha"
             aria-describedby={errors.date ? "err-date" : "ayuda-horarios"}
-            className={cn(inputClass, "sm:max-w-xs")}
-          />
-          <ErrorText id="err-date" message={errors.date} />
-          {!errors.date && day?.closed && (
-            <p className="mt-2 text-sm text-danger" role="status">
-              Los domingos estamos cerrados. Elegí otro día.
+            className="-mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]"
+          >
+            {(today ? upcomingDays(today, DAYS_AHEAD) : []).map((d, i) => {
+              const noSlotsLeft = !d.closed && i === 0 && now !== null && getDaySlots(d.date, now).slots.every((s) => s.disabled);
+              const disabled = d.closed || noSlotsLeft;
+              return (
+                <label key={d.date} className={cn("shrink-0 snap-start", disabled ? "cursor-not-allowed" : "cursor-pointer")}>
+                  <input
+                    id={i === 0 ? "campo-date" : undefined}
+                    type="radio"
+                    name="date"
+                    value={d.date}
+                    disabled={disabled}
+                    checked={values.date === d.date}
+                    onChange={() => {
+                      setValues((v) => ({ ...v, date: d.date, time: "" }));
+                      setErrors((er) => ({ ...er, date: undefined, time: undefined }));
+                    }}
+                    aria-label={`${d.label}${d.closed ? " (cerrado)" : noSlotsLeft ? " (sin horarios)" : ""}`}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className="flex h-20 w-16 flex-col items-center justify-center rounded-xl border border-line bg-graphite text-bone transition-colors peer-checked:border-brand peer-checked:bg-brand peer-checked:text-white peer-disabled:opacity-40 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-soft"
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wide">{d.top}</span>
+                    <span className="font-display text-2xl leading-none">{d.day}</span>
+                    <span className="text-[11px] text-current/70">{d.closed ? "cerrado" : d.month}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {values.date && (
+            <p className="mt-1 text-sm text-bone">
+              {upcomingDays(values.date, 1)[0].label.replace(/^./, (c) => c.toUpperCase())}
             </p>
           )}
+          <ErrorText id="err-date" message={errors.date} />
           <p id="ayuda-horarios" className="mt-2 text-xs text-ash">
             Lunes a viernes 15:00–21:00 · Sábados 10:00–13:00 y 15:00–21:00 · Para el mismo día se necesitan al menos{" "}
             {MIN_NOTICE_HOURS} horas de anticipación.
