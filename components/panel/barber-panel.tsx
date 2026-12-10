@@ -286,7 +286,7 @@ export function BarberPanel() {
   const changeStatus = async (b: PanelBooking, status: BookingStatus) => {
     if (!pin) return;
     setBusyId(b.id);
-    const res = await setBookingStatus(pin, b.id, status);
+    const res = await setBookingStatus(pin, b.date, b.id, status);
     setBusyId(null);
     if (!res.ok) return handleError(res.error);
     setBookings((list) => list?.map((x) => (x.id === b.id ? { ...x, status } : x)) ?? list);

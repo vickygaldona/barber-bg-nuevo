@@ -7,7 +7,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.tsx"],
     setupFiles: ["tests/setup.ts"],
-    // Los tests arrancan sin planilla conectada; los que la necesitan la simulan con vi.stubEnv.
-    env: { NEXT_PUBLIC_APPS_SCRIPT_URL: "" },
+    // Los tests arrancan sin turnos online; los que los necesitan los activan con vi.stubEnv.
+    env: { NEXT_PUBLIC_TURNOS: "off" },
   },
 });

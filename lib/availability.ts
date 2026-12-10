@@ -1,74 +1,67 @@
-import { getModeLabel, getPrice, getService, type BookingValues } from "./booking";
-import { APPS_SCRIPT_URL_DEFAULT } from "./config";
+import type { BookingValues } from "./booking";
 
 /**
- * Integración con Google Sheets vía Google Apps Script (ver CONFIGURAR.md).
- * Usa NEXT_PUBLIC_APPS_SCRIPT_URL si está definida; si no, la URL de lib/config.ts.
- * Si la URL queda vacía, la web NO consulta ni guarda turnos: solo arma la solicitud por WhatsApp.
+ * Turnos guardados en el mismo Vercel de la web (Vercel → Storage → Upstash for Redis, ver CONFIGURAR.md).
+ * La web consulta /api/turnos para tachar horarios ocupados y guarda ahí cada solicitud.
+ * Con NEXT_PUBLIC_TURNOS=off la web no consulta ni guarda: solo arma la solicitud por WhatsApp.
  */
-const RAW_URL = (process.env.NEXT_PUBLIC_APPS_SCRIPT_URL ?? APPS_SCRIPT_URL_DEFAULT).trim();
+export const availabilityEnabled = (process.env.NEXT_PUBLIC_TURNOS ?? "").trim().toLowerCase() !== "off";
 
-export const APPS_SCRIPT_URL = RAW_URL.startsWith("https://script.google.com/") ? RAW_URL : "";
-export const availabilityEnabled = APPS_SCRIPT_URL !== "";
-
+const API = "/api/turnos";
 const REQUEST_TIMEOUT_MS = 8000;
 
-async function request(input: string, init: RequestInit, outerSignal?: AbortSignal): Promise<unknown> {
+async function request(input: string, init: RequestInit, outerSignal?: AbortSignal): Promise<{ status: number; data: unknown }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const onAbort = () => controller.abort();
   outerSignal?.addEventListener("abort", onAbort);
   try {
-    const res = await fetch(input, { ...init, signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    const res = await fetch(input, { ...init, signal: controller.signal, cache: "no-store" });
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    return { status: res.status, data };
   } finally {
     clearTimeout(timeout);
     outerSignal?.removeEventListener("abort", onAbort);
   }
 }
 
-/** Horarios ya ocupados para una fecha (formato HH:MM). Lanza error si el script no responde bien. */
+/** Horarios ya ocupados para una fecha (formato HH:MM). Lanza error si el servidor no responde bien. */
 export async function fetchBookedTimes(date: string, signal?: AbortSignal): Promise<string[]> {
-  if (!availabilityEnabled) throw new Error("Integración no configurada");
-  const url = `${APPS_SCRIPT_URL}?action=booked&date=${encodeURIComponent(date)}`;
-  const data = (await request(url, { method: "GET" }, signal)) as {
-    ok?: boolean;
-    booked?: unknown;
-  };
-  if (!data || data.ok !== true || !Array.isArray(data.booked)) {
-    throw new Error("Respuesta inesperada del script");
-  }
-  return data.booked.filter((t): t is string => typeof t === "string");
+  if (!availabilityEnabled) throw new Error("Turnos desactivados");
+  const { data } = await request(`${API}?date=${encodeURIComponent(date)}`, { method: "GET" }, signal);
+  const d = data as { ok?: boolean; booked?: unknown } | null;
+  if (!d || d.ok !== true || !Array.isArray(d.booked)) throw new Error("Respuesta inesperada");
+  return d.booked.filter((t): t is string => typeof t === "string");
 }
 
 export type SaveResult = { status: "saved" } | { status: "taken" } | { status: "error" };
 
-/** Guarda la solicitud como "pendiente" en la planilla. Nunca confirma el turno por sí sola. */
+/** Guarda la solicitud como "pendiente" (el horario queda tachado). Nunca confirma el turno por sí sola. */
 export async function saveBookingRequest(values: BookingValues): Promise<SaveResult> {
   if (!availabilityEnabled) return { status: "error" };
-  const service = getService(values.service);
-  const payload = {
-    action: "book",
-    date: values.date,
-    time: values.time,
-    service: service?.name ?? values.service,
-    mode: getModeLabel(values.mode),
-    price: getPrice(values.service, values.mode),
-    name: values.name.trim(),
-    phone: values.phone.trim(),
-    address: values.mode === "domicilio" ? values.address.trim() : "",
-    coords: values.coords ? `${values.coords.lat},${values.coords.lng}` : "",
-  };
   try {
-    // text/plain evita el preflight CORS, que Apps Script no soporta.
-    const data = (await request(APPS_SCRIPT_URL, {
+    const { data } = await request(API, {
       method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload),
-    })) as { ok?: boolean; error?: string };
-    if (data?.ok === true) return { status: "saved" };
-    if (data?.error === "taken") return { status: "taken" };
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: values.mode,
+        service: values.service,
+        date: values.date,
+        time: values.time,
+        name: values.name.trim(),
+        phone: values.phone.trim(),
+        address: values.mode === "domicilio" ? values.address.trim() : "",
+        coords: values.coords,
+      }),
+    });
+    const d = data as { ok?: boolean; error?: string } | null;
+    if (d?.ok === true) return { status: "saved" };
+    if (d?.error === "taken") return { status: "taken" };
     return { status: "error" };
   } catch {
     return { status: "error" };

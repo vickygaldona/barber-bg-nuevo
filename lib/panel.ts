@@ -1,10 +1,9 @@
-import { APPS_SCRIPT_URL, availabilityEnabled } from "./availability";
 import { BUSINESS } from "./config";
 import { formatDateLong } from "./booking";
 
 /**
- * Panel del barbero (/panel). Habla con el mismo Google Apps Script que guarda las reservas,
- * mandando el PIN en cada pedido. El PIN se valida en el script (Propiedad PANEL_PIN), nunca acá.
+ * Panel del barbero (/panel). Habla con /api/panel (mismo Vercel que la web), mandando el PIN en cada pedido.
+ * El PIN se valida en el servidor contra la variable PANEL_PIN de Vercel, nunca acá.
  */
 
 export type BookingStatus = "pendiente" | "confirmado" | "cancelado";
@@ -23,27 +22,35 @@ export type PanelBooking = {
   status: BookingStatus;
 };
 
-export type PanelError = "pin" | "locked" | "no-pin" | "taken" | "not-found" | "invalid" | "network" | "not-configured";
+export type PanelError =
+  | "pin"
+  | "locked"
+  | "no-pin"
+  | "taken"
+  | "not-found"
+  | "invalid"
+  | "network"
+  | "not-configured"
+  | "server";
 
 export type PanelResult<T> = { ok: true; data: T } | { ok: false; error: PanelError };
 
 const TIMEOUT_MS = 10000;
 
 async function call<T>(payload: Record<string, unknown>, pick: (d: Record<string, unknown>) => T): Promise<PanelResult<T>> {
-  if (!availabilityEnabled) return { ok: false, error: "not-configured" };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    // text/plain evita el preflight CORS, que Apps Script no soporta.
-    const res = await fetch(APPS_SCRIPT_URL, {
+    const res = await fetch("/api/panel", {
       method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: controller.signal,
+      cache: "no-store",
     });
     const data = (await res.json()) as Record<string, unknown>;
     if (data?.ok === true) return { ok: true, data: pick(data) };
-    const known: PanelError[] = ["pin", "locked", "no-pin", "taken", "not-found", "invalid"];
+    const known: PanelError[] = ["pin", "locked", "no-pin", "taken", "not-found", "invalid", "not-configured", "server"];
     const error = known.find((e) => e === data?.error) ?? "network";
     return { ok: false, error };
   } catch {
@@ -82,8 +89,8 @@ export function listBookings(pin: string, date: string) {
   );
 }
 
-export function setBookingStatus(pin: string, id: string, status: BookingStatus) {
-  return call({ action: "status", pin, id, status }, () => true);
+export function setBookingStatus(pin: string, date: string, id: string, status: BookingStatus) {
+  return call({ action: "status", pin, date, id, status }, () => true);
 }
 
 /**
@@ -120,10 +127,11 @@ export function clientWhatsAppUrl(b: PanelBooking): string {
 export const PANEL_ERROR_TEXT: Record<PanelError, string> = {
   pin: "PIN incorrecto.",
   locked: "Demasiados intentos fallidos. Esperá 15 minutos y probá de nuevo.",
-  "no-pin": "Falta configurar el PIN en el script de Google (propiedad PANEL_PIN, mínimo 6 dígitos).",
+  "no-pin": "Falta cargar el PIN en Vercel (variable PANEL_PIN, mínimo 6 dígitos) y volver a hacer deploy.",
   taken: "Ese horario ya lo tomó otra persona: no se puede volver a activar este turno.",
   "not-found": "No se encontró el turno. Actualizá la lista.",
   invalid: "Pedido inválido. Actualizá la lista.",
   network: "No se pudo conectar. Revisá la conexión y probá de nuevo.",
-  "not-configured": "La planilla de turnos todavía no está conectada (falta NEXT_PUBLIC_APPS_SCRIPT_URL). Ver CONFIGURAR.md.",
+  "not-configured": "Falta conectar la base de datos en Vercel (Storage → Upstash for Redis) y volver a hacer deploy.",
+  server: "Error del servidor. Probá de nuevo en un rato.",
 };
