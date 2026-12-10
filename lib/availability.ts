@@ -1,11 +1,12 @@
 import { getModeLabel, getPrice, getService, type BookingValues } from "./booking";
+import { APPS_SCRIPT_URL_DEFAULT } from "./config";
 
 /**
- * Integración OPCIONAL con Google Sheets vía Google Apps Script.
- * Se activa solo si NEXT_PUBLIC_APPS_SCRIPT_URL está definida (ver CONFIGURAR.md).
- * Si no está definida, la web NO consulta ni guarda turnos: solo arma la solicitud por WhatsApp.
+ * Integración con Google Sheets vía Google Apps Script (ver CONFIGURAR.md).
+ * Usa NEXT_PUBLIC_APPS_SCRIPT_URL si está definida; si no, la URL de lib/config.ts.
+ * Si la URL queda vacía, la web NO consulta ni guarda turnos: solo arma la solicitud por WhatsApp.
  */
-const RAW_URL = (process.env.NEXT_PUBLIC_APPS_SCRIPT_URL ?? "").trim();
+const RAW_URL = (process.env.NEXT_PUBLIC_APPS_SCRIPT_URL ?? APPS_SCRIPT_URL_DEFAULT).trim();
 
 export const APPS_SCRIPT_URL = RAW_URL.startsWith("https://script.google.com/") ? RAW_URL : "";
 export const availabilityEnabled = APPS_SCRIPT_URL !== "";
