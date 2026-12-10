@@ -15,6 +15,14 @@ export const BUSINESS = {
     "https://www.google.com/maps/search/?api=1&query=Paraguay+97%2C+San+Rafael%2C+Mendoza%2C+Argentina",
 } as const;
 
+/**
+ * Planilla de turnos (Google Apps Script publicado como aplicación web, ver CONFIGURAR.md).
+ * No es secreta: el navegador la usa para guardar reservas. Los datos de clientes los protege el PIN del panel.
+ * La variable NEXT_PUBLIC_APPS_SCRIPT_URL, si está definida (aunque sea vacía), tiene prioridad sobre esta.
+ */
+export const APPS_SCRIPT_URL_DEFAULT =
+  "https://script.google.com/macros/s/AKfycbxF-U_yz5TWBBw5j-v0M3W78XfnSGwPeIlYEWcMi2R5OJfmojzNZxMSed43ZtPrz0da/exec";
+
 /** Zona horaria del negocio (Argentina no usa horario de verano). */
 export const TIME_ZONE = "America/Argentina/Mendoza";
 

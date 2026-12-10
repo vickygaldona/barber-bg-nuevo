@@ -34,13 +34,10 @@ Hacelo con la cuenta de Google del negocio.
    - Quién tiene acceso: **Cualquier usuario**
    - Implementar. Autorizá los permisos (si aparece "Google no verificó esta app": *Configuración avanzada → Ir a … (no seguro)*; es tu propio script).
    - Copiá la **URL de la aplicación web** (termina en `/exec`).
-6. En **Vercel** → proyecto → *Settings → Environment Variables* agregá:
-   ```
-   NEXT_PUBLIC_APPS_SCRIPT_URL = https://script.google.com/macros/s/XXXXXXXX/exec
-   ```
-   y volvé a desplegar (*Deployments → … → Redeploy*). Las variables `NEXT_PUBLIC_*` se incorporan al compilar,
-   así que sin redeploy no toma el cambio. Si también usás Netlify, agregala ahí igual.
-   Para probar en tu compu: la misma línea en un archivo **`.env.local`** y reiniciá `npm run dev`.
+6. Pegá esa URL en **`lib/config.ts`**, en `APPS_SCRIPT_URL_DEFAULT`, y publicá la web (PR a `main`).
+   Ya está cargada la de BG Barbería; solo hay que cambiarla si se crea una planilla nueva.
+   *(Opcional: la variable `NEXT_PUBLIC_APPS_SCRIPT_URL` en Vercel o en `.env.local`, si existe, tiene prioridad.
+   Si la definís vacía, la web deja de usar la planilla.)*
 
 ### Probarlo
 1. Abrí `TU_URL/exec?action=booked&date=2026-12-15` → debe responder `{"ok":true,"booked":[]}`.
