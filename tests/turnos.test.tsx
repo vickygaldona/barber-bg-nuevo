@@ -5,6 +5,7 @@ import {
   bookedTimes,
   checkPin,
   createTurno,
+  findRedisEnv,
   listTurnos,
   setTurnoStatus,
   type KV,
@@ -117,5 +118,14 @@ describe("turnos (base de datos)", () => {
     expect(await checkPin(kv, 482915, "482915")).toBe("pin");
     for (let i = 0; i < MAX_PIN_FAILS; i++) await checkPin(kv, "000000", "482915");
     expect(await checkPin(kv, "482915", "482915")).toBe("locked");
+  });
+});
+
+describe("findRedisEnv", () => {
+  it("encuentra las credenciales con o sin prefijo", () => {
+    expect(findRedisEnv({ KV_REST_API_URL: "https://a", KV_REST_API_TOKEN: "t" })).toEqual({ url: "https://a", token: "t" });
+    expect(findRedisEnv({ turnos_bg_KV_REST_API_URL: "https://b", turnos_bg_KV_REST_API_TOKEN: "u" })).toEqual({ url: "https://b", token: "u" });
+    expect(findRedisEnv({ STORAGE_UPSTASH_REDIS_REST_URL: "https://c", STORAGE_UPSTASH_REDIS_REST_TOKEN: "v" })).toEqual({ url: "https://c", token: "v" });
+    expect(findRedisEnv({ X_KV_REST_API_URL: "https://d" })).toEqual({ url: "", token: "" });
   });
 });

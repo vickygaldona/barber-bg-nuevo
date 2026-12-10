@@ -11,11 +11,17 @@ async function loadForm() {
   return mod.BookingForm;
 }
 
+function pickDate(date: string) {
+  const input = document.querySelector(`input[name="date"][value="${date}"]`) as HTMLInputElement | null;
+  if (!input) throw new Error(`No se ofrece el día ${date}`);
+  fireEvent.click(input);
+}
+
 function fillBasics(user: ReturnType<typeof userEvent.setup>) {
   return async (opts: { mode: "En el local" | "A domicilio"; service: "corte" | "perfilado" | "corte-perfilado"; date: string; time: string }) => {
     await user.click(screen.getByLabelText(new RegExp(opts.mode)));
     await user.click(document.querySelector(`input[name="service"][value="${opts.service}"]`) as HTMLElement);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: opts.date } });
+    pickDate(opts.date);
     await user.click(await screen.findByRole("radio", { name: new RegExp(opts.time) }));
     await user.type(screen.getByLabelText("Nombre"), "Juan Pérez");
     await user.type(screen.getByLabelText("Teléfono de contacto"), "260 420-3037");
@@ -53,25 +59,38 @@ describe("BookingForm (turnos online apagados)", () => {
   it("domingo: muestra cerrado y no ofrece horarios", async () => {
     const BookingForm = await loadForm();
     render(<BookingForm />);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: "2026-10-18" } });
-    expect(await screen.findAllByText(/Los domingos estamos cerrados/)).not.toHaveLength(0);
+    const sunday = screen.getByRole("radio", { name: /domingo 18 de octubre/ });
+    expect(sunday).toBeDisabled();
+    expect(sunday).toHaveAccessibleName(/cerrado/);
     expect(screen.queryAllByRole("radio", { name: /^\d\d:\d\d/ })).toHaveLength(0);
   });
 
   it("hoy: deshabilita horarios sin 2 h de anticipación (a las 13:00 solo desde las 15:00)", async () => {
     const BookingForm = await loadForm();
     render(<BookingForm />);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: "2026-10-14" } });
+    pickDate("2026-10-14");
     expect(await screen.findByRole("radio", { name: /15:00/ })).toBeEnabled();
     vi.setSystemTime(new Date("2026-10-14T16:05:00Z"));
     await vi.advanceTimersByTimeAsync(31_000);
     expect(screen.getByRole("radio", { name: /15:00/ })).toBeDisabled();
   });
 
+  it("cada día muestra el día de la semana correcto, empezando por hoy", async () => {
+    const BookingForm = await loadForm();
+    render(<BookingForm />);
+    // Hoy es miércoles 14/10/2026 en Mendoza
+    expect(screen.getByRole("radio", { name: /^miércoles 14 de octubre/ })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /^jueves 15 de octubre/ })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /^viernes 16 de octubre/ })).toBeEnabled();
+    expect(screen.queryByRole("radio", { name: /13 de octubre/ })).toBeNull();
+    pickDate("2026-10-16");
+    expect(await screen.findByText("Viernes 16 de octubre")).toBeInTheDocument();
+  });
+
   it("sábado muestra turnos de mañana y tarde", async () => {
     const BookingForm = await loadForm();
     render(<BookingForm />);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: "2026-10-17" } });
+    pickDate("2026-10-17");
     expect(await screen.findByRole("radio", { name: /10:00/ })).toBeEnabled();
     expect(screen.getByRole("radio", { name: /12:00/ })).toBeEnabled();
     expect(screen.queryByRole("radio", { name: /13:00/ })).toBeNull();
@@ -161,7 +180,7 @@ describe("BookingForm (con /api/turnos simulado)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, booked: ["16:00"] }))));
     const BookingForm = await loadForm();
     render(<BookingForm />);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: "2026-10-15" } });
+    pickDate("2026-10-15");
     await waitFor(() => expect(screen.getByRole("radio", { name: /16:00/ })).toBeDisabled());
     expect(screen.getByRole("radio", { name: /17:00/ })).toBeEnabled();
   });
@@ -170,7 +189,7 @@ describe("BookingForm (con /api/turnos simulado)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("red"); }));
     const BookingForm = await loadForm();
     render(<BookingForm />);
-    fireEvent.change(screen.getByLabelText(/^Fecha/), { target: { value: "2026-10-15" } });
+    pickDate("2026-10-15");
     expect(await screen.findByText(/No pudimos consultar los turnos ocupados/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /16:00/ })).toBeEnabled();
   });

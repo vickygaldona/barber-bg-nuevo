@@ -174,10 +174,33 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/**
+ * Busca las credenciales de Upstash. Vercel a veces les pone un prefijo al conectar la base
+ * (por ejemplo "turnos_bg_KV_REST_API_URL"), así que se aceptan nombres que terminen igual.
+ */
+export function findRedisEnv(env: Record<string, string | undefined>): { url: string; token: string } {
+  const pairs: [string, string][] = [
+    ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
+    ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
+  ];
+  for (const [urlName, tokenName] of pairs) {
+    if (env[urlName] && env[tokenName]) return { url: env[urlName]!.trim(), token: env[tokenName]!.trim() };
+  }
+  const keys = Object.keys(env).sort();
+  for (const [urlName, tokenName] of pairs) {
+    for (const k of keys) {
+      if (!k.endsWith(`_${urlName}`) || !env[k]) continue;
+      const prefix = k.slice(0, -urlName.length);
+      const token = env[prefix + tokenName];
+      if (token) return { url: env[k]!.trim(), token: token.trim() };
+    }
+  }
+  return { url: "", token: "" };
+}
+
 /** Base de datos real (Vercel → Storage → Upstash for Redis). null si todavía no se conectó. */
 export async function getKV(): Promise<KV | null> {
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { url, token } = findRedisEnv(process.env);
   if (!url || !token) return null;
   const { Redis } = await import("@upstash/redis");
   const r = new Redis({ url, token, automaticDeserialization: false });
